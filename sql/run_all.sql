@@ -1,0 +1,24 @@
+-- run_all.sql: dựng lại toàn bộ CSDL từ đầu.
+-- Cách chạy:
+--   * SSMS: bật Query > SQLCMD Mode rồi Execute.
+--   * Dòng lệnh (đứng trong thư mục sql/):
+--       sqlcmd -S localhost -U sa -P <mật khẩu> -C -i run_all.sql
+--     (dùng Windows Authentication thì thay -U ... -P ... bằng -E)
+-- Thêm mỗi file trigger mới một dòng :r ở mục 03.
+:on error exit
+
+:r 00_create_db.sql
+:r 01_schema.sql
+:r 02_helpers.sql
+
+-- 03: trigger, mỗi file một dòng, ví dụ:
+-- :r 03_triggers/trg_Ve_RangBuoc.sql
+
+:r 04_tongtien.sql
+:r 05_crud_suatchieu.sql
+:r 06_procs.sql
+:r 07_functions.sql
+:r 08_seed.sql
+
+PRINT N'run_all.sql: xong';
+GO

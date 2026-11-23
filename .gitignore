@@ -1,0 +1,12 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Bí mật: mỗi người tự tạo app/.env từ app/.env.example
+app/.env
+
+# Hệ điều hành
+Thumbs.db
+.DS_Store
