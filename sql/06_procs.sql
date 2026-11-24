@@ -6,12 +6,18 @@
 USE CGV_Nhom4;
 GO
 
--- ===================== BẢN KHUNG =====================
--- Hai thủ tục câu 2.3 tạm trả về 2 dòng DỮ LIỆU GIẢ (không đọc bảng nào), đúng tên và kiểu cột,
--- để Người 4 dựng màn hình 3.2 và 3.3 ngay. Người 3 thay thân bằng truy vấn thật,
--- GIỮ NGUYÊN tên, tham số và danh sách cột trả về.
+-- ===================== CÂU 2.3 (Người 3) =====================
+-- Hai thủ tục chỉ chứa truy vấn. Tham số chỉ dùng trong WHERE / HAVING.
+-- Kiểm tra @TuNgay <= @DenNgay do ứng dụng làm trước khi gọi (Hợp đồng mục 4a).
 
--- Câu 2.3 (a): tra cứu suất chiếu cho màn hình 3.2. Tham số NULL = không lọc.
+-- Câu 2.3 (a): tra cứu suất chiếu cho màn hình 3.2.
+--   Bảng: SUAT_CHIEU (bảng của câu 2.1), BO_PHIM, CHI_NHANH, PHONG_CHIEU,
+--         v_SuatChieuThoiGian (giờ kết thúc), VE + DON_HANG (đếm vé đã bán).
+--   Tham số @MaPhim, @MaChiNhanh, @DinhDang mặc định NULL = không lọc theo tiêu chí đó.
+--   SoVeDaBan: chỉ đếm vé thuộc đơn DA_THANH_TOAN ("đã bán" theo RB8d);
+--   vé đang giữ chỗ của đơn CHO_THANH_TOAN không tính.
+--   GioKetThuc lấy từ v_SuatChieuThoiGian (Hợp đồng mục 1c); suất qua nửa đêm
+--   thì GioKetThuc nhỏ hơn KhungGioChieu, ví dụ 23:00 → 01:05.
 CREATE OR ALTER PROCEDURE dbo.sp_TraCuuSuatChieu
     @MaPhim     VARCHAR(10) = NULL,
     @MaChiNhanh VARCHAR(10) = NULL,
@@ -21,31 +27,51 @@ CREATE OR ALTER PROCEDURE dbo.sp_TraCuuSuatChieu
 AS
 BEGIN
     SET NOCOUNT ON;
-    SELECT CAST(MaSuatChieu AS VARCHAR(10))    AS MaSuatChieu,
-           CAST(MaPhim AS VARCHAR(10))         AS MaPhim,
-           CAST(TenPhim AS NVARCHAR(200))      AS TenPhim,
-           CAST(MaChiNhanh AS VARCHAR(10))     AS MaChiNhanh,
-           CAST(TenRap AS NVARCHAR(100))       AS TenRap,
-           CAST(MaPhong AS VARCHAR(5))         AS MaPhong,
-           CAST(LoaiPhong AS VARCHAR(4))       AS LoaiPhong,
-           CAST(NgayChieu AS DATE)             AS NgayChieu,
-           CAST(KhungGioChieu AS TIME(0))      AS KhungGioChieu,
-           CAST(GioKetThuc AS TIME(0))         AS GioKetThuc,
-           CAST(DinhDangChieu AS VARCHAR(4))   AS DinhDangChieu,
-           CAST(LongTieng AS CHAR(1))          AS LongTieng,
-           CAST(SoVeDaBan AS INT)              AS SoVeDaBan
-    FROM (VALUES
-        ('SC9001', 'PH9001', N'(Dữ liệu giả) Phim A', 'CN01', N'(Dữ liệu giả) Rạp 1', 'P01', '2D',
-         @TuNgay, '19:30', '21:40', '2D', 'N', 12),
-        ('SC9002', 'PH9002', N'(Dữ liệu giả) Phim B', 'CN02', N'(Dữ liệu giả) Rạp 2', 'P02', 'IMAX',
-         @TuNgay, '20:00', '22:30', 'IMAX', 'Y', 3)
-    ) AS gia (MaSuatChieu, MaPhim, TenPhim, MaChiNhanh, TenRap, MaPhong, LoaiPhong,
-              NgayChieu, KhungGioChieu, GioKetThuc, DinhDangChieu, LongTieng, SoVeDaBan)
-    ORDER BY NgayChieu, KhungGioChieu, TenRap;
+
+    SELECT sc.MaSuatChieu,
+           sc.MaPhim,
+           p.TenPhim,
+           sc.MaChiNhanh,
+           cn.TenRap,
+           sc.MaPhong,
+           pc.LoaiPhong,
+           sc.NgayChieu,
+           sc.KhungGioChieu,
+           CAST(tg.KetThuc AS TIME(0))        AS GioKetThuc,
+           sc.DinhDangChieu,
+           sc.LongTieng,
+           CAST(ISNULL(ban.SoVe, 0) AS INT)   AS SoVeDaBan
+    FROM dbo.SUAT_CHIEU sc
+    JOIN dbo.BO_PHIM p
+         ON p.MaPhim = sc.MaPhim
+    JOIN dbo.CHI_NHANH cn
+         ON cn.MaChiNhanh = sc.MaChiNhanh
+    JOIN dbo.PHONG_CHIEU pc
+         ON pc.MaChiNhanh = sc.MaChiNhanh AND pc.MaPhong = sc.MaPhong
+    JOIN dbo.v_SuatChieuThoiGian tg
+         ON tg.MaSuatChieu = sc.MaSuatChieu
+    LEFT JOIN (SELECT v.MaSuatChieu, COUNT(*) AS SoVe
+               FROM dbo.VE v
+               JOIN dbo.DON_HANG dh ON dh.MaDonHang = v.MaDonHang
+               WHERE dh.TrangThai = 'DA_THANH_TOAN'
+               GROUP BY v.MaSuatChieu) ban
+         ON ban.MaSuatChieu = sc.MaSuatChieu
+    WHERE sc.NgayChieu BETWEEN @TuNgay AND @DenNgay
+      AND (@MaPhim     IS NULL OR sc.MaPhim        = @MaPhim)
+      AND (@MaChiNhanh IS NULL OR sc.MaChiNhanh    = @MaChiNhanh)
+      AND (@DinhDang   IS NULL OR sc.DinhDangChieu = @DinhDang)
+    ORDER BY sc.NgayChieu, sc.KhungGioChieu, cn.TenRap, sc.MaPhong;
 END;
 GO
 
 -- Câu 2.3 (b): doanh thu vé theo phim cho màn hình 3.3.
+--   Bảng: VE, DON_HANG, SUAT_CHIEU (bảng của câu 2.1), BO_PHIM.
+--   Chỉ tính vé của đơn DA_THANH_TOAN, suất có ngày chiếu trong [@TuNgay, @DenNgay],
+--   lọc chi nhánh nếu @MaChiNhanh khác NULL.
+--   DoanhThuVe = tổng GiaVe (giá niêm yết của từng vé). Không dùng DON_HANG.TongTien
+--   vì TongTien gồm cả combo và khuyến mãi tính trên cả đơn, không chia được theo phim.
+--   SoSuat = số suất của phim có ít nhất một vé đã bán trong khoảng ngày.
+--   HAVING: chỉ giữ phim bán được từ @SoVeToiThieu vé trở lên (NULL coi như 0).
 CREATE OR ALTER PROCEDURE dbo.sp_ThongKeDoanhThuPhim
     @TuNgay       DATE,
     @DenNgay      DATE,
@@ -54,16 +80,25 @@ CREATE OR ALTER PROCEDURE dbo.sp_ThongKeDoanhThuPhim
 AS
 BEGIN
     SET NOCOUNT ON;
-    SELECT CAST(MaPhim AS VARCHAR(10))     AS MaPhim,
-           CAST(TenPhim AS NVARCHAR(200))  AS TenPhim,
-           CAST(SoSuat AS INT)             AS SoSuat,
-           CAST(SoVe AS INT)               AS SoVe,
-           CAST(DoanhThuVe AS INT)         AS DoanhThuVe
-    FROM (VALUES
-        ('PH9001', N'(Dữ liệu giả) Phim A', 4, 37, 3145000),
-        ('PH9002', N'(Dữ liệu giả) Phim B', 2, 15, 2100000)
-    ) AS gia (MaPhim, TenPhim, SoSuat, SoVe, DoanhThuVe)
-    ORDER BY DoanhThuVe DESC;
+
+    SELECT p.MaPhim,
+           p.TenPhim,
+           COUNT(DISTINCT sc.MaSuatChieu)  AS SoSuat,
+           COUNT(*)                        AS SoVe,
+           SUM(v.GiaVe)                    AS DoanhThuVe
+    FROM dbo.VE v
+    JOIN dbo.DON_HANG dh
+         ON dh.MaDonHang = v.MaDonHang
+    JOIN dbo.SUAT_CHIEU sc
+         ON sc.MaSuatChieu = v.MaSuatChieu
+    JOIN dbo.BO_PHIM p
+         ON p.MaPhim = sc.MaPhim
+    WHERE dh.TrangThai = 'DA_THANH_TOAN'
+      AND sc.NgayChieu BETWEEN @TuNgay AND @DenNgay
+      AND (@MaChiNhanh IS NULL OR sc.MaChiNhanh = @MaChiNhanh)
+    GROUP BY p.MaPhim, p.TenPhim
+    HAVING COUNT(*) >= ISNULL(@SoVeToiThieu, 0)
+    ORDER BY DoanhThuVe DESC, p.MaPhim;
 END;
 GO
 
