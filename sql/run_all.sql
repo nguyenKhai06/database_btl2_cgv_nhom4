@@ -7,6 +7,14 @@
 -- Thêm mỗi file trigger mới một dòng :r ở mục 03.
 :on error exit
 
+-- Chỉ mục UNIQUE lọc (UX_...) cần hai tùy chọn này bật, nếu không INSERT/UPDATE vào
+-- CHI_NHANH, DON_HANG báo lỗi 1934. sqlcmd bản ODBC mặc định TẮT QUOTED_IDENTIFIER
+-- (go-sqlcmd cài qua winget thì luôn bật). Đặt ở đầu để mọi thủ tục, hàm, trigger
+-- tạo sau đó đều ghi nhớ giá trị ON.
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
+
 :r 00_create_db.sql
 :r 01_schema.sql
 :r 02_helpers.sql
