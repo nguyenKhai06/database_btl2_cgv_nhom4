@@ -1,41 +1,285 @@
 {% extends "base.html" %}
 {% block title %}Lịch chiếu{% endblock %}
+{% block scripts %}
+  <script src="{{ url_for('static', filename='js/schedule.js') }}" defer></script>
+{% endblock %}
+
+{% macro render_poster(ma_phim, ten_phim) %}
+  {% set p = film_poster(ma_phim, ten_phim) %}
+  {% if p.has_image %}
+    <span class="poster-thumb" style="background: {{ p.color }};">
+      <img src="{{ url_for('static', filename=p.filename) }}" alt="Poster {{ ten_phim }}"
+           width="32" height="48" loading="lazy"
+           onerror="this.hidden=true;this.nextElementSibling.hidden=false;">
+      <span class="poster-abbr" hidden>{{ p.abbr }}</span>
+    </span>
+  {% else %}
+    <span class="poster-thumb" style="background: {{ p.color }};" aria-hidden="true">
+      <span class="poster-abbr">{{ p.abbr }}</span>
+    </span>
+  {% endif %}
+{% endmacro %}
+
 {% block content %}
   <div class="page-heading d-flex flex-wrap align-items-center justify-content-between gap-3">
-    <h1>Lịch chiếu</h1>
-    <a class="btn btn-primary" href="{{ url_for('add_showtime') }}">Thêm suất chiếu</a>
+    <div>
+      <h1>Lịch chiếu</h1>
+      <p class="page-subtitle mb-0">Tra cứu, sắp xếp và quản lý suất chiếu theo phim, chi nhánh, định dạng và ngày chiếu</p>
+    </div>
+    <a class="btn btn-primary btn-header-cta" href="{{ url_for('add_showtime') }}">+ Thêm suất chiếu</a>
   </div>
+
+  <form id="schedule-filter-form" class="panel filter-panel mb-3" method="get" action="{{ url_for('index') }}" novalidate>
+    <div class="row g-3 align-items-end">
+      <div class="col-lg-3 col-md-6">
+        <label class="form-label" for="film-search">Phim (gõ để lọc)</label>
+        <div class="film-combobox" data-film-combobox>
+          <input type="hidden" id="filter-phim" name="phim" value="{{ filters.phim }}">
+          <input type="text" id="film-search" class="form-control film-search-input"
+                 value="{{ selected_film_name }}" placeholder="Tất cả phim"
+                 autocomplete="off" role="combobox" aria-autocomplete="list"
+                 aria-expanded="false" aria-controls="film-listbox">
+          <button type="button" class="film-combo-clear" aria-label="Chọn tất cả phim"
+                  {% if not filters.phim %}hidden{% endif %}>×</button>
+          <div id="film-listbox" class="film-listbox" role="listbox" hidden>
+            <button type="button" class="film-option {% if not filters.phim %}is-selected{% endif %}"
+                    role="option" data-value="" data-label="" data-search="tat ca phim">
+              <span class="film-option-all">Tất cả phim</span>
+            </button>
+            {% for film in options.films %}
+              <button type="button"
+                      class="film-option {% if film.MaPhim == filters.phim %}is-selected{% endif %}"
+                      role="option"
+                      data-value="{{ film.MaPhim }}"
+                      data-label="{{ film.TenPhim }}"
+                      data-search="{{ film.MaPhim }} {{ film.TenPhim }}">
+                {{ render_poster(film.MaPhim, film.TenPhim) }}
+                <span class="film-option-text">
+                  <strong>{{ film.TenPhim }}</strong>
+                  <small>{{ film.MaPhim }} · {{ film.ThoiLuong }} phút</small>
+                </span>
+              </button>
+            {% endfor %}
+            <div class="film-option-empty" hidden>Không tìm thấy phim trong danh mục</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-lg-3 col-md-6">
+        <label class="form-label" for="filter-chi-nhanh">Chi nhánh</label>
+        <select id="filter-chi-nhanh" name="chi_nhanh" class="form-select">
+          <option value="">Tất cả chi nhánh</option>
+          {% for branch in options.branches %}
+            <option value="{{ branch.MaChiNhanh }}" {% if branch.MaChiNhanh == filters.chi_nhanh %}selected{% endif %}>
+              {{ branch.TenRap }}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="col-lg-1 col-md-4">
+        <label class="form-label" for="filter-dinh-dang">Định dạng</label>
+        <select id="filter-dinh-dang" name="dinh_dang" class="form-select">
+          <option value="">Tất cả</option>
+          {% for fmt in formats %}
+            <option value="{{ fmt }}" {% if fmt == filters.dinh_dang %}selected{% endif %}>{{ fmt }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="col-lg-2 col-md-4">
+        <label class="form-label" for="tu_ngay">Từ ngày</label>
+        <input id="tu_ngay" name="tu_ngay" type="date"
+               class="form-control{% if date_error %} is-invalid{% endif %}"
+               value="{{ filters.tu_ngay }}"
+               {% if date_error %}aria-invalid="true" aria-describedby="date-range-error"{% endif %}>
+      </div>
+
+      <div class="col-lg-2 col-md-4">
+        <label class="form-label" for="den_ngay">Đến ngày</label>
+        <input id="den_ngay" name="den_ngay" type="date"
+               class="form-control{% if date_error %} is-invalid{% endif %}"
+               value="{{ filters.den_ngay }}"
+               {% if date_error %}aria-invalid="true" aria-describedby="date-range-error"{% endif %}>
+      </div>
+
+      <div class="col-lg-1 col-12 d-grid">
+        <button type="submit" class="btn btn-primary">Tìm</button>
+      </div>
+    </div>
+
+    <div id="date-range-error" class="date-range-error" role="alert" {% if not date_error %}hidden{% endif %}>
+      {{ date_error or "Từ ngày phải ≤ Đến ngày" }}
+    </div>
+  </form>
+
+  <div class="date-strip-bar mb-3">
+    <div class="date-strip" role="group" aria-label="Chọn nhanh 7 ngày tới">
+      {% for card in date_cards %}
+        <a class="date-card {% if active_day == card.iso %}is-active{% endif %}"
+           data-date-card="{{ card.iso }}"
+           href="{{ url_for('index', phim=filters.phim or None, chi_nhanh=filters.chi_nhanh or None, dinh_dang=filters.dinh_dang or None, tu_ngay=card.iso, den_ngay=card.iso) }}">
+          <span class="date-card-dow">{{ card.weekday }}</span>
+          <strong class="date-card-day">{{ card.label }}</strong>
+        </a>
+      {% endfor %}
+    </div>
+    <span class="date-strip-hint">Bấm thẻ ngày để lọc nhanh (Từ ngày = Đến ngày)</span>
+  </div>
+
   {% if error %}
     <div class="alert alert-danger" role="alert">{{ error }}</div>
   {% elif rows %}
-    <div class="panel table-responsive">
-      <table class="table table-hover align-middle mb-0">
-        <thead>
-          <tr>
-            <th scope="col">Mã suất</th>
-            <th scope="col">Phim</th>
-            <th scope="col">Rạp</th>
-            <th scope="col">Ngày và giờ chiếu</th>
-            <th scope="col">Thao tác</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for row in rows %}
+    <div class="panel schedule-table-panel">
+      <div class="table-meta-bar">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <strong class="table-count">Hiển thị {{ rows|length }} suất chiếu</strong>
+          <span id="previous-results-notice" class="previous-notice" {% if not showing_previous %}hidden{% endif %}>
+            Đang hiển thị kết quả lần tìm trước
+          </span>
+        </div>
+        <span class="table-sort-hint">Mặc định: Ngày chiếu ↑ → Giờ ↑ → Rạp ↑ (bấm tiêu đề cột để sắp xếp)</span>
+      </div>
+
+      <div class="table-responsive">
+        <table id="schedule-table" class="table table-hover align-middle mb-0">
+          <thead>
             <tr>
-              <th scope="row">{{ row.MaSuatChieu }}</th>
-              <td>{{ row.TenPhim }}</td>
-              <td>{{ row.TenRap }}</td>
-              <td>{{ row.NgayChieu.strftime('%d/%m/%Y') }} · {{ row.KhungGioChieu.strftime('%H:%M') }}</td>
-              <td>
-                <a class="btn btn-sm btn-outline-secondary"
-                   href="{{ url_for('edit_showtime', ma=row.MaSuatChieu, ngay=row.NgayChieu.isoformat()) }}">Sửa<span class="visually-hidden"> suất {{ row.MaSuatChieu }}</span></a>
-              </td>
+              <th scope="col" data-sort-col="0" data-sort-type="text" aria-sort="none">
+                <button type="button" class="sort-btn">Mã suất <span class="sort-icon" aria-hidden="true"></span></button>
+              </th>
+              <th scope="col" data-sort-col="1" data-sort-type="text" aria-sort="none">
+                <button type="button" class="sort-btn">Phim <span class="sort-icon" aria-hidden="true"></span></button>
+              </th>
+              <th scope="col" data-sort-col="2" data-sort-type="text" aria-sort="ascending">
+                <button type="button" class="sort-btn">Rạp <span class="sort-icon" aria-hidden="true">↑</span></button>
+              </th>
+              <th scope="col" data-sort-col="3" data-sort-type="text" aria-sort="none">
+                <button type="button" class="sort-btn">Phòng <span class="sort-icon" aria-hidden="true"></span></button>
+              </th>
+              <th scope="col" data-sort-col="4" data-sort-type="text" aria-sort="ascending">
+                <button type="button" class="sort-btn">Ngày chiếu <span class="sort-icon" aria-hidden="true">↑</span></button>
+              </th>
+              <th scope="col" data-sort-col="5" data-sort-type="text" aria-sort="ascending">
+                <button type="button" class="sort-btn">Giờ <span class="sort-icon" aria-hidden="true">↑</span></button>
+              </th>
+              <th scope="col" data-sort-col="6" data-sort-type="text" aria-sort="none">
+                <button type="button" class="sort-btn">Định dạng <span class="sort-icon" aria-hidden="true"></span></button>
+              </th>
+              <th scope="col" data-sort-col="7" data-sort-type="text" aria-sort="none">
+                <button type="button" class="sort-btn">Lồng tiếng/Phụ đề <span class="sort-icon" aria-hidden="true"></span></button>
+              </th>
+              <th scope="col" data-sort-col="8" data-sort-type="number" aria-sort="none">
+                <button type="button" class="sort-btn">Số vé <span class="sort-icon" aria-hidden="true"></span></button>
+              </th>
+              <th scope="col">Thao tác</th>
             </tr>
-          {% endfor %}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {% for row in rows %}
+              {% set dub_text = dub_label(row.LongTieng) %}
+              {% set time_range = row.KhungGioChieu.strftime('%H:%M') ~ ' – ' ~ row.GioKetThuc.strftime('%H:%M') %}
+              {% set room_text = row.MaPhong ~ ' (' ~ row.LoaiPhong ~ ')' %}
+              {% set row_summary = row.TenPhim ~ ' · ' ~ row.TenRap ~ ' · Phòng ' ~ room_text ~ ' · ' ~ row.NgayChieu.strftime('%d/%m/%Y') ~ ' · ' ~ time_range %}
+              <tr>
+                <th scope="row" class="code-cell" data-sort-value="{{ row.MaSuatChieu }}">{{ row.MaSuatChieu }}</th>
+                <td data-sort-value="{{ row.TenPhim }}">
+                  <div class="film-cell">
+                    {{ render_poster(row.MaPhim, row.TenPhim) }}
+                    <span class="film-title">{{ row.TenPhim }}</span>
+                  </div>
+                </td>
+                <td data-sort-value="{{ row.TenRap }}">{{ row.TenRap }}</td>
+                <td data-sort-value="{{ room_text }}">{{ room_text }}</td>
+                <td data-sort-value="{{ row.NgayChieu.isoformat() }}">{{ row.NgayChieu.strftime('%d/%m/%Y') }}</td>
+                <td data-sort-value="{{ row.KhungGioChieu.strftime('%H:%M:%S') }}">{{ time_range }}</td>
+                <td data-sort-value="{{ row.DinhDangChieu }}">
+                  <span class="format-badge {% if row.DinhDangChieu == 'IMAX' %}is-imax{% endif %}">{{ row.DinhDangChieu }}</span>
+                </td>
+                <td data-sort-value="{{ dub_text }}">{{ dub_text }}</td>
+                <td data-sort-value="{{ row.SoVeDaBan }}">
+                  <span class="ticket-count {% if row.SoVeDaBan == 0 %}is-zero{% endif %}">{{ row.SoVeDaBan }}</span>
+                </td>
+                <td>
+                  <div class="row-actions">
+                    <a class="btn btn-sm btn-outline-secondary"
+                       href="{{ url_for('edit_showtime', ma=row.MaSuatChieu, ngay=row.NgayChieu.isoformat()) }}">
+                      Sửa<span class="visually-hidden"> suất {{ row.MaSuatChieu }}</span>
+                    </a>
+                    <button type="button"
+                            class="btn btn-sm btn-outline-danger js-delete-showtime"
+                            data-ma="{{ row.MaSuatChieu }}"
+                            data-action="{{ url_for('delete_showtime', ma=row.MaSuatChieu) }}"
+                            data-summary="{{ row_summary }}">
+                      Xóa<span class="visually-hidden"> suất {{ row.MaSuatChieu }}</span>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  {% elif date_error and not showing_previous %}
+    <div class="panel empty-state">
+      <h2>Khoảng ngày chưa hợp lệ</h2>
+      <p>Hãy chỉnh Từ ngày nhỏ hơn hoặc bằng Đến ngày rồi bấm Tìm.</p>
+      <a class="btn btn-outline-secondary" href="{{ url_for('index') }}">Đặt lại bộ lọc</a>
     </div>
   {% else %}
-    <p class="panel p-4">Chưa có suất chiếu sắp tới.</p>
+    <div class="panel empty-state">
+      <div class="mb-2">
+        <span id="previous-results-notice" class="previous-notice" {% if not showing_previous %}hidden{% endif %}>
+          Đang hiển thị kết quả lần tìm trước
+        </span>
+      </div>
+      <h2>Không có suất chiếu phù hợp</h2>
+      <p>Không tìm thấy suất chiếu nào khớp bộ lọc hiện tại. Hãy đổi tiêu chí lọc hoặc chọn ngày khác.</p>
+      <div class="d-flex flex-wrap justify-content-center gap-2">
+        <a class="btn btn-outline-secondary" href="{{ url_for('index') }}">Đặt lại bộ lọc</a>
+        <a class="btn btn-primary" href="{{ url_for('add_showtime') }}">+ Thêm suất chiếu</a>
+      </div>
+    </div>
   {% endif %}
+
+  {% set modal_filters = delete_filters or filters %}
+  <div class="modal fade" id="confirm-delete" tabindex="-1" aria-labelledby="confirm-delete-title" aria-hidden="true"
+       data-auto-open="{{ 'true' if delete_error else 'false' }}">
+    <div class="modal-dialog modal-dialog-centered">
+      <form id="delete-showtime-form" method="post"
+            action="{{ url_for('delete_showtime', ma=delete_error.ma) if delete_error else '#' }}"
+            class="modal-content">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="source" value="index">
+        <input type="hidden" id="delete-summary-input" name="summary" value="{{ delete_error.summary if delete_error else '' }}">
+        <input type="hidden" name="phim" value="{{ modal_filters.phim }}">
+        <input type="hidden" name="chi_nhanh" value="{{ modal_filters.chi_nhanh }}">
+        <input type="hidden" name="dinh_dang" value="{{ modal_filters.dinh_dang }}">
+        <input type="hidden" name="tu_ngay" value="{{ modal_filters.tu_ngay }}">
+        <input type="hidden" name="den_ngay" value="{{ modal_filters.den_ngay }}">
+        <div class="modal-header">
+          <div>
+            <h2 class="modal-title fs-5" id="confirm-delete-title">
+              Xác nhận xóa suất chiếu <span id="delete-showtime-code">{{ delete_error.ma if delete_error else '' }}</span>?
+            </h2>
+            <p class="modal-subtitle mb-0">Chỉ xóa được suất chưa diễn ra và chưa có vé.</p>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+        </div>
+        <div class="modal-body">
+          <div id="delete-showtime-summary" class="delete-summary" {% if not (delete_error and delete_error.summary) %}hidden{% endif %}>
+            {{ delete_error.summary if delete_error else '' }}
+          </div>
+          <div id="delete-modal-error" class="alert alert-danger mt-3 mb-0" role="alert" {% if not delete_error %}hidden{% endif %}>
+            {{ delete_error.message if delete_error else '' }}
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Hủy</button>
+          <button type="submit" class="btn btn-primary">Xác nhận xóa</button>
+        </div>
+      </form>
+    </div>
+  </div>
 {% endblock %}

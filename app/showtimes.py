@@ -1,7 +1,27 @@
 """Dữ liệu và thông báo dùng cho các màn suất chiếu."""
+from datetime import date, timedelta
+from pathlib import Path
 import re
 
 from db import parse_error, query
+
+DUB_LABELS = {
+    "Y": "Có lồng tiếng",
+    "N": "Phụ đề",
+}
+WEEKDAY_LABELS = ("Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "Chủ nhật")
+POSTER_COLORS = (
+    "#881337",
+    "#78350F",
+    "#92400E",
+    "#115E59",
+    "#1E293B",
+    "#14532D",
+    "#3730A3",
+    "#7C2D12",
+)
+POSTER_DIR = Path(__file__).resolve().parent / "static" / "posters"
+VALID_FORMATS = ("2D", "3D", "IMAX")
 
 FIELDS = {
     "MaSuatChieu": "Mã suất chiếu",
@@ -37,6 +57,46 @@ def search_showtimes(from_date, to_date, film=None, branch=None, format_code=Non
         "EXEC dbo.sp_TraCuuSuatChieu ?, ?, ?, ?, ?",
         (film, branch, format_code, from_date, to_date),
     )
+
+
+def build_date_cards(start_day=None, count=7):
+    base = start_day or date.today()
+    cards = []
+    for offset in range(count):
+        day = base + timedelta(days=offset)
+        cards.append({
+            "iso": day.isoformat(),
+            "weekday": WEEKDAY_LABELS[day.weekday()],
+            "label": day.strftime("%d/%m"),
+        })
+    return cards
+
+
+def film_poster(ma_phim, ten_phim=""):
+    code = (ma_phim or "").strip()
+    clean_title = re.sub(r"^\([^)]*\)\s*", "", (ten_phim or "").strip())
+    words = re.findall(r"[A-Za-zÀ-ỹ0-9]+", clean_title)
+    if len(words) == 1:
+        abbr = words[0][:4].upper()
+    elif words:
+        abbr = "".join(word[0] for word in words[:4]).upper()
+    else:
+        abbr = (code[:4] or "PHIM").upper()
+    if len(abbr) < 3:
+        abbr = ("".join(words)[:4] or code[:4] or "PHIM").upper()
+
+    color_idx = sum(ord(ch) for ch in code) % len(POSTER_COLORS) if code else 0
+    has_image = bool(code) and (POSTER_DIR / f"{code}.jpg").is_file()
+    return {
+        "has_image": has_image,
+        "filename": f"posters/{code}.jpg" if has_image else None,
+        "abbr": abbr[:4],
+        "color": POSTER_COLORS[color_idx],
+    }
+
+
+def dub_label(code):
+    return DUB_LABELS.get((code or "").strip().upper(), code or "")
 
 
 def showtime_options():
