@@ -19,8 +19,8 @@ GO
 :r 01_schema.sql
 :r 02_helpers.sql
 
--- 03: trigger, mỗi file một dòng, ví dụ:
--- :r 03_triggers/trg_Ve_RangBuoc.sql
+-- 03: trigger, mỗi file một dòng
+:r 03_triggers/trg_DonHang_TrangThai.sql
 
 :r 04_tongtien.sql
 :r 05_crud_suatchieu.sql
