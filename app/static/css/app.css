@@ -1,0 +1,36 @@
+/* Giao diện quản trị CGV Nhóm 4 (màu theo bản Figma), dùng cùng Bootstrap trong static/vendor. */
+@font-face { font-family: "Plus Jakarta Sans"; src: url("../fonts/PlusJakartaSans.ttf") format("truetype"); font-weight: 200 800; }
+:root {
+  --cgv-red: #E71A0F; --cgv-sidebar: #6B0F0F; --cgv-header: #7A1414; --cgv-bg: #FDF8F0; --cgv-border: #E7DDD1;
+  --bs-body-font-family: "Plus Jakarta Sans", system-ui, "Segoe UI", sans-serif;
+  --bs-body-bg: var(--cgv-bg); --bs-body-color: #1C1917; --bs-border-color: var(--cgv-border);
+}
+.app-shell { display: grid; grid-template-columns: 248px 1fr; min-height: 100vh; }
+.sidebar { background: var(--cgv-sidebar); color: #FDE8E8; padding: 20px 14px; position: sticky; top: 0; height: 100vh; }
+.brand { display: flex; gap: 10px; align-items: center; color: #fff; text-decoration: none; padding: 0 6px 18px; }
+.brand small { display: block; font-size: 11px; color: #FECACA; }
+.brand-mark { width: 34px; height: 34px; border-radius: 8px; background: var(--cgv-red); display: grid; place-items: center; font-size: 13px; }
+.nav-group { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: #FCA5A5; margin: 8px; }
+.sidebar .nav-link { color: #FDE8E8; border-radius: 8px; padding: 10px 12px; font-weight: 500; }
+.sidebar .nav-link:hover { background: rgba(255,255,255,.08); color: #fff; }
+.sidebar .nav-link.active { background: var(--cgv-red); color: #fff; }
+.sidebar .nav-link:disabled, .sidebar .nav-link.disabled { color: #E4BAB5; }
+.main { min-width: 0; position: relative; }
+.main-band { background: var(--cgv-header); height: 150px; position: absolute; inset: 0 0 auto 0; }
+.main-content { position: relative; padding: 24px 32px 40px; }
+.page-heading { color: #fff; margin-bottom: 18px; }
+.page-heading h1 { font-size: 24px; font-weight: 800; margin: 0; }
+.back-link { color: #FECACA; text-decoration: none; font-size: 13px; }
+.back-link:hover { color: #fff; }
+.showtime-code { font-size: 14px; background: rgba(255,255,255,.15); border-radius: 999px; padding: 3px 10px; vertical-align: middle; }
+.panel { background: #fff; border: 1px solid var(--cgv-border); border-radius: 14px; box-shadow: 0 8px 24px -18px rgba(28,25,23,.35); }
+.form-panel { max-width: 860px; }
+.form-body { padding: 24px; }
+.form-label { font-weight: 600; font-size: 13px; }
+.estimate { margin-top: 18px; font-size: 13px; color: #78716C; display: flex; gap: 8px; }
+.estimate output { color: #1C1917; font-weight: 600; }
+.form-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; padding: 16px 24px; border-top: 1px solid var(--cgv-border); }
+.btn-primary { --bs-btn-bg: var(--cgv-red); --bs-btn-border-color: var(--cgv-red); --bs-btn-hover-bg: #C4150B; --bs-btn-hover-border-color: #C4150B; --bs-btn-active-bg: #A8120A; font-weight: 700; }
+.table thead th { font-size: 12px; color: #78716C; font-weight: 600; background: #FAF5EE; }
+.toast-stack { position: fixed; top: 16px; right: 16px; z-index: 1080; width: min(360px, calc(100% - 32px)); }
+@media (max-width: 900px) { .app-shell { grid-template-columns: 1fr; } .sidebar { position: static; height: auto; } }

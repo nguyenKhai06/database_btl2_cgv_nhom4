@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+{% set heading = "Sửa suất chiếu" if ma else "Thêm suất chiếu" %}
+{% block title %}{{ heading }}{% endblock %}
+{% block scripts %}
+  <script src="{{ url_for('static', filename='js/showtime_form.js') }}" defer></script>
+{% endblock %}
+
+{% macro field_label(field, label) %}
+  <label class="form-label" for="{{ field }}">{{ label }}</label>
+{% endmacro %}
+
+{% macro field_error(field) %}
+  {% if field in field_errors %}
+    <div id="{{ field }}-error" class="invalid-feedback">{{ field_errors[field] }}</div>
+  {% endif %}
+{% endmacro %}
+
+{% macro error_attrs(field) -%}
+  {% if field in field_errors %} aria-invalid="true" aria-describedby="{{ field }}-error"{% endif %}
+{%- endmacro %}
+
+{% macro select_attrs(field, locked=false) -%}
+  id="{{ field }}" name="{{ field }}"
+  class="form-select{% if field in field_errors %} is-invalid{% endif %}"
+  {{ error_attrs(field) }}
+  {{ 'disabled' if locked else 'required' }}
+{%- endmacro %}
+
+{% macro locked_value(field) %}
+  {% if sold %}<input type="hidden" name="{{ field }}" value="{{ values.get(field, '') }}">{% endif %}
+{% endmacro %}
+
+{% block content %}
+  <div class="page-heading">
+    <a class="back-link" href="{{ url_for('index') }}">← Lịch chiếu</a>
+    <h1>{{ heading }}{% if ma %} <span class="showtime-code">{{ ma }}</span>{% endif %}</h1>
+  </div>
+
+  {% if banner %}<div class="alert alert-danger form-panel" role="alert">{{ banner }}</div>{% endif %}
+  {% for category, message in notices if category == "danger" %}
+    <div class="alert alert-danger form-panel" role="alert">{{ message }}</div>
+  {% endfor %}
+
+  {% if options %}
+    {% if sold %}
+      <div class="alert alert-warning form-panel mb-3" role="status">
+        Suất đã có {{ sold }} vé – chỉ được sửa lồng tiếng
+      </div>
+    {% endif %}
+
+    <form class="panel form-panel" method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="form-body">
+        <div class="row gy-4 gx-4">
+          <div class="col-md-6">
+            {{ field_label('MaSuatChieu', 'Mã suất chiếu') }}
+            <input id="MaSuatChieu" name="MaSuatChieu" type="text"
+                   class="form-control{% if 'MaSuatChieu' in field_errors %} is-invalid{% endif %}"
+                   value="{{ values.get('MaSuatChieu', '') }}"
+                   {% if ma %}readonly{% else %}required pattern="SC[0-9]{4}" maxlength="6" placeholder="SC0001" title="Nhập SC và 4 chữ số, ví dụ SC0001"{% endif %}
+                   {{ error_attrs('MaSuatChieu') }}>
+            {{ field_error('MaSuatChieu') }}
+          </div>
+          <div class="col-md-6">
+            {{ field_label('MaPhim', 'Phim') }}
+            <select {{ select_attrs('MaPhim', sold) }}>
+              <option value="">Chọn phim</option>
+              {% for film in options.films %}
+                <option value="{{ film.MaPhim }}" data-duration="{{ film.ThoiLuong }}"
+                        {% if film.MaPhim == values.get('MaPhim') %}selected{% endif %}>{{ film.TenPhim }}</option>
+              {% endfor %}
+            </select>
+            {{ field_error('MaPhim') }}
+            {{ locked_value('MaPhim') }}
+          </div>
+          <div class="col-md-6">
+            {{ field_label('MaChiNhanh', 'Chi nhánh') }}
+            <select {{ select_attrs('MaChiNhanh', sold) }}>
+              <option value="">Chọn chi nhánh</option>
+              {% for branch in options.branches %}
+                <option value="{{ branch.MaChiNhanh }}"
+                        {% if branch.MaChiNhanh == values.get('MaChiNhanh') %}selected{% endif %}>{{ branch.TenRap }}</option>
+              {% endfor %}
+            </select>
+            {{ field_error('MaChiNhanh') }}
+            {{ locked_value('MaChiNhanh') }}
+          </div>
+          <div class="col-md-6">
+            {{ field_label('MaPhong', 'Phòng') }}
+            <select {{ select_attrs('MaPhong', sold) }}>
+              <option value="">{{ 'Chọn phòng' if values.get('MaChiNhanh') else 'Chọn chi nhánh trước' }}</option>
+              {% for room in options.rooms %}
+                <option value="{{ room.MaPhong }}" data-branch="{{ room.MaChiNhanh }}"
+                        {% if room.MaChiNhanh != values.get('MaChiNhanh') %}hidden disabled
+                        {% elif room.MaPhong == values.get('MaPhong') %}selected{% endif %}>{{ room.MaPhong }} · {{ room.LoaiPhong }}</option>
+              {% endfor %}
+            </select>
+            {{ field_error('MaPhong') }}
+            {{ locked_value('MaPhong') }}
+          </div>
+          {% for field, label, type in [('NgayChieu', 'Ngày chiếu', 'date'), ('KhungGioChieu', 'Giờ bắt đầu', 'time')] %}
+            <div class="col-md-6">
+              {{ field_label(field, label) }}
+              <input id="{{ field }}" name="{{ field }}" type="{{ type }}"
+                     class="form-control{% if field in field_errors %} is-invalid{% endif %}"
+                     value="{{ values.get(field, '') }}" {{ 'readonly' if sold else 'required' }}
+                     {% if type == 'time' %}step="1"{% endif %} {{ error_attrs(field) }}>
+              {{ field_error(field) }}
+            </div>
+          {% endfor %}
+          <div class="col-md-6">
+            {{ field_label('DinhDangChieu', 'Định dạng') }}
+            <select {{ select_attrs('DinhDangChieu', sold) }}>
+              <option value="">Chọn định dạng</option>
+              {% for format in ('2D', '3D', 'IMAX') %}
+                <option value="{{ format }}" {% if format == values.get('DinhDangChieu') %}selected{% endif %}>{{ format }}</option>
+              {% endfor %}
+            </select>
+            {{ field_error('DinhDangChieu') }}
+            {{ locked_value('DinhDangChieu') }}
+          </div>
+          <div class="col-md-6">
+            {{ field_label('LongTieng', 'Lồng tiếng') }}
+            <select {{ select_attrs('LongTieng') }}>
+              <option value="N" {% if values.get('LongTieng') == 'N' %}selected{% endif %}>Phụ đề</option>
+              <option value="Y" {% if values.get('LongTieng') == 'Y' %}selected{% endif %}>Có lồng tiếng</option>
+            </select>
+            {{ field_error('LongTieng') }}
+          </div>
+        </div>
+
+        <div class="estimate">
+          <label for="end-time">Dự kiến kết thúc</label>
+          <output id="end-time" for="MaPhim KhungGioChieu" aria-live="polite">—</output>
+        </div>
+      </div>
+      <div class="form-actions">
+        {% if ma %}
+          <button type="button" class="btn btn-outline-danger me-auto" data-bs-toggle="modal" data-bs-target="#confirm-delete">
+            Xóa suất chiếu
+          </button>
+        {% endif %}
+        <a class="btn btn-outline-secondary" href="{{ url_for('index') }}">Hủy</a>
+        <button type="submit" class="btn btn-primary">Lưu suất chiếu</button>
+      </div>
+    </form>
+
+    {% if ma %}
+      <div class="modal fade" id="confirm-delete" tabindex="-1" aria-labelledby="confirm-delete-title" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+          <form method="post" action="{{ url_for('delete_showtime', ma=ma, ngay=request.args.get('ngay')) }}" class="modal-content">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <div class="modal-header">
+              <h2 class="modal-title fs-5" id="confirm-delete-title">Xóa suất chiếu</h2>
+              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body">Bạn có muốn xóa suất chiếu <strong>{{ ma }}</strong>?</div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Hủy</button>
+              <button type="submit" class="btn btn-primary">Xóa suất chiếu</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    {% endif %}
+  {% endif %}
+{% endblock %}

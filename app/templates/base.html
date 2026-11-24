@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{% endblock %} · CGV Nhóm 4 – Quản trị</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap/bootstrap.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+</head>
+<body>
+{% set notices = get_flashed_messages(with_categories=true) %}
+<div class="app-shell">
+  <aside class="sidebar">
+    <a class="brand" href="{{ url_for('index') }}">
+      <span class="brand-mark" aria-hidden="true">▶</span>
+      <span><strong>CGV Nhóm 4</strong><small>Quản trị rạp · CO2014</small></span>
+    </a>
+    <p class="nav-group">Chức năng quản trị</p>
+    <nav class="nav flex-column" aria-label="Điều hướng chính">
+      <a class="nav-link {{ 'active' if request.endpoint in ('index', 'edit_showtime') }}" href="{{ url_for('index') }}"
+         {% if request.endpoint in ('index', 'edit_showtime') %}aria-current="page"{% endif %}>Lịch chiếu</a>
+      <a class="nav-link {{ 'active' if request.endpoint == 'add_showtime' }}" href="{{ url_for('add_showtime') }}"
+         {% if request.endpoint == 'add_showtime' %}aria-current="page"{% endif %}>Thêm suất chiếu</a>
+      <span class="nav-link disabled" aria-disabled="true">Thống kê &amp; Sơ đồ ghế</span>
+    </nav>
+  </aside>
+  <main class="main">
+    <div class="main-band"></div>
+    <div class="main-content">
+      {% block content %}{% endblock %}
+    </div>
+  </main>
+</div>
+
+<div class="toast-stack">
+  {% for category, message in notices + ([('danger', error_toast)] if error_toast else []) %}
+    <div class="alert alert-{{ category }} shadow-sm alert-dismissible fade show" role="{{ 'alert' if category == 'danger' else 'status' }}">
+      {{ message }}<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+    </div>
+  {% endfor %}
+</div>
+
+<script src="{{ url_for('static', filename='vendor/bootstrap/bootstrap.bundle.min.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>
