@@ -21,7 +21,8 @@
          {% if request.endpoint in ('index', 'edit_showtime') %}aria-current="page"{% endif %}>Lịch chiếu</a>
       <a class="nav-link {{ 'active' if request.endpoint == 'add_showtime' }}" href="{{ url_for('add_showtime') }}"
          {% if request.endpoint == 'add_showtime' %}aria-current="page"{% endif %}>Thêm suất chiếu</a>
-      <span class="nav-link disabled" aria-disabled="true">Thống kê &amp; Sơ đồ ghế</span>
+      <a class="nav-link {{ 'active' if request.endpoint == 'stats' }}" href="{{ url_for('stats') }}"
+         {% if request.endpoint == 'stats' %}aria-current="page"{% endif %}>Thống kê &amp; Sơ đồ ghế</a>
     </nav>
   </aside>
   <main class="main">

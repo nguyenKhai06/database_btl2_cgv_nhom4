@@ -2,6 +2,7 @@
 from collections import OrderedDict
 from datetime import date, timedelta
 import os
+import re
 import secrets
 
 import pyodbc
@@ -17,6 +18,18 @@ from showtimes import (
     search_showtimes,
     showtime_error,
     showtime_options,
+)
+from stats import (
+    MAX_SQL_INT,
+    cleanup_expired_orders,
+    format_vnd,
+    group_seat_rows,
+    load_seat_map,
+    parse_bounded_int,
+    parse_seat_suggestion,
+    reconcile_suggestion_with_seats,
+    revenue_stats,
+    suggest_seats,
 )
 
 app = Flask(__name__)
@@ -65,6 +78,7 @@ def template_helpers():
         "csrf_token": token,
         "film_poster": film_poster,
         "dub_label": dub_label,
+        "format_vnd": format_vnd,
     }
 
 
@@ -286,6 +300,152 @@ def delete_showtime(ma):
         _LAST_RESULTS.pop(_session_cache_key(), None)
         return redirect(url_for("index", **kept_filters), code=303)
     return redirect(url_for("index"), code=303)
+
+
+@app.route("/thong-ke", methods=["GET", "POST"])
+def stats():
+    today = date.today()
+    src = request.form if request.method == "POST" else request.args
+    rev_filters = {
+        "tu_ngay": src.get("tu_ngay", "").strip() or today.replace(day=1).isoformat(),
+        "den_ngay": src.get("den_ngay", "").strip() or today.isoformat(),
+        "chi_nhanh": src.get("chi_nhanh", "").strip(),
+        "so_ve_toi_thieu": src["so_ve_toi_thieu"].strip() if "so_ve_toi_thieu" in src else "0",
+    }
+    is_suggest_post = request.method == "POST"
+    selected_suat = src.get("suat", "").strip()
+    if is_suggest_post:
+        so_ghe_raw = src.get("so_ghe", "").strip()
+    else:
+        so_ghe_raw = src["so_ghe"].strip() if "so_ghe" in src else "2"
+
+    branches = []
+    showtime_list = []
+    page_error = None
+    status = 200
+    try:
+        branches = showtime_options()["branches"]
+        showtime_list = search_showtimes(date(2000, 1, 1), date(2099, 12, 31))
+    except pyodbc.Error as error:
+        page_error = showtime_error(error)[1]
+        status = 503
+
+    # --- Phần A: Thống kê doanh thu phim (chỉ đọc) ---
+    rev_date_error = None
+    min_tickets_error = None
+    rev_error = None
+    revenue_rows = []
+    max_revenue = 0
+    all_zero_revenue = False
+
+    from_date = to_date = None
+    try:
+        from_date = date.fromisoformat(rev_filters["tu_ngay"])
+        to_date = date.fromisoformat(rev_filters["den_ngay"])
+    except ValueError:
+        rev_date_error = "Định dạng ngày không hợp lệ."
+    else:
+        if from_date > to_date:
+            rev_date_error = "Từ ngày phải ≤ Đến ngày"
+
+    min_tickets = parse_bounded_int(rev_filters["so_ve_toi_thieu"], 0, MAX_SQL_INT)
+    if min_tickets is None:
+        min_tickets_error = "Số vé tối thiểu phải là số nguyên từ 0 đến 2.147.483.647."
+
+    if rev_date_error or min_tickets_error:
+        status = 422
+    elif not page_error:
+        try:
+            raw_rev = revenue_stats(
+                from_date,
+                to_date,
+                branch=rev_filters["chi_nhanh"] or None,
+                min_tickets=min_tickets,
+            )
+            max_revenue = max((int(r.get("DoanhThuVe") or 0) for r in raw_rev), default=0)
+            all_zero_revenue = bool(raw_rev) and max_revenue == 0
+            for r in raw_rev:
+                rev_val = int(r.get("DoanhThuVe") or 0)
+                pct = round(rev_val * 100 / max_revenue, 1) if max_revenue > 0 else 0
+                revenue_rows.append({**r, "DoanhThuVe": rev_val, "bar_pct": pct})
+        except pyodbc.Error as error:
+            rev_error = showtime_error(error)[1]
+            status = 503
+
+    # --- Phần B: Sơ đồ ghế & Gợi ý ghế ---
+    if not is_suggest_post and not selected_suat and showtime_list:
+        selected_suat = showtime_list[0]["MaSuatChieu"]
+    selected_row = next((r for r in showtime_list if r["MaSuatChieu"] == selected_suat), None)
+
+    suat_error = None
+    seat_count_error = None
+    seat_count = parse_bounded_int(so_ghe_raw, 1, 10)
+    if is_suggest_post:
+        if not selected_suat:
+            suat_error = "Vui lòng chọn suất chiếu."
+        elif len(selected_suat) > 10:
+            suat_error = "Mã suất chiếu tối đa 10 ký tự."
+        if seat_count is None:
+            seat_count_error = "Số ghế phải là số nguyên từ 1 đến 10."
+        if suat_error or seat_count_error:
+            status = 422
+    elif "so_ghe" in src and seat_count is None:
+        seat_count_error = "Số ghế phải là số nguyên từ 1 đến 10."
+        status = 422
+
+    suggestion = None
+    seat_rows = []
+    seat_map_error = None
+    is_sample_map = False
+
+    if not page_error:
+        try:
+            if is_suggest_post and not suat_error and not seat_count_error:
+                # Chỉ gọi dọn đơn qua execute() trên POST hợp lệ trước khi gọi hàm gợi ý và đọc sơ đồ
+                cleanup_expired_orders()
+                raw_suggest = suggest_seats(selected_suat, seat_count)
+                suggestion = parse_seat_suggestion(raw_suggest, seat_count)
+
+            # Đọc sơ đồ ghế (chỉ đọc trên GET; trên POST đọc sau khi dọn đơn & gợi ý để đối chiếu)
+            map_suat = selected_suat if (selected_suat and not suat_error) else ""
+            if map_suat:
+                room_code = selected_row["MaPhong"] if selected_row else "P01"
+                seats, is_sample_map = load_seat_map(map_suat, room_code=room_code)
+                suggestion = reconcile_suggestion_with_seats(suggestion, seats)
+                suggested_codes = suggestion["seats"] if suggestion else set()
+                seat_rows = group_seat_rows(seats, suggested_codes)
+        except pyodbc.Error as error:
+            seat_map_error = showtime_error(error)[1]
+            if suggestion and suggestion.get("kind") == "found":
+                suggestion = {
+                    "kind": "stale",
+                    "seats": set(),
+                    "title": "Chưa đối chiếu được dãy ghế",
+                    "message": "Không tải được sơ đồ ghế để kiểm tra trạng thái trống của dãy gợi ý. Hãy thử lại.",
+                }
+            status = 503
+
+    return render_template(
+        "stats.html",
+        page_error=page_error,
+        branches=branches,
+        rev_filters=rev_filters,
+        rev_date_error=rev_date_error,
+        min_tickets_error=min_tickets_error,
+        rev_error=rev_error,
+        revenue_rows=revenue_rows,
+        all_zero_revenue=all_zero_revenue,
+        showtime_list=showtime_list,
+        selected_suat=selected_suat,
+        selected_row=selected_row,
+        suat_error=suat_error,
+        so_ghe_raw=so_ghe_raw,
+        seat_count_error=seat_count_error,
+        suggestion=suggestion,
+        seat_rows=seat_rows,
+        seat_map_error=seat_map_error,
+        is_sample_map=is_sample_map,
+    ), status
 
 
 @app.get("/health")

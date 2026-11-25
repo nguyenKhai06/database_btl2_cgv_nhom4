@@ -1,0 +1,299 @@
+{% extends "base.html" %}
+{% block title %}Thống kê & Sơ đồ ghế{% endblock %}
+
+{% macro render_poster(ma_phim, ten_phim) %}
+  {% set p = film_poster(ma_phim, ten_phim) %}
+  {% if p.has_image %}
+    <span class="poster-thumb" style="background: {{ p.color }};">
+      <img src="{{ url_for('static', filename=p.filename) }}" alt="Poster {{ ten_phim }}"
+           width="32" height="48" loading="lazy"
+           onerror="this.hidden=true;this.nextElementSibling.hidden=false;">
+      <span class="poster-abbr" hidden>{{ p.abbr }}</span>
+    </span>
+  {% else %}
+    <span class="poster-thumb" style="background: {{ p.color }};" aria-hidden="true">
+      <span class="poster-abbr">{{ p.abbr }}</span>
+    </span>
+  {% endif %}
+{% endmacro %}
+
+{% block content %}
+  <div class="page-heading">
+    <h1>Thống kê &amp; Sơ đồ ghế</h1>
+    <p class="page-subtitle mb-0">Theo dõi doanh thu vé theo phim và kiểm tra sơ đồ ghế phòng chiếu</p>
+  </div>
+
+  {% if page_error %}
+    <div class="alert alert-danger" role="alert">{{ page_error }}</div>
+  {% endif %}
+
+  <!-- PHẦN A: THỐNG KÊ DOANH THU PHIM -->
+  <section class="panel stats-section mb-4" aria-labelledby="section-revenue-title">
+    <div class="section-header">
+      <h2 id="section-revenue-title">Phần A · Thống kê doanh thu vé theo phim</h2>
+      <span class="section-pill">Chỉ tính đơn đã thanh toán</span>
+    </div>
+
+    <form class="mb-4" method="get" action="{{ url_for('stats') }}" novalidate>
+      {% if selected_suat %}<input type="hidden" name="suat" value="{{ selected_suat }}">{% endif %}
+      <input type="hidden" name="so_ghe" value="{{ so_ghe_raw }}">
+      <div class="row g-3 align-items-end">
+        <div class="col-lg-2 col-md-4">
+          <label class="form-label" for="rev-tu-ngay">Từ ngày</label>
+          <input id="rev-tu-ngay" name="tu_ngay" type="date"
+                 class="form-control{% if rev_date_error %} is-invalid{% endif %}"
+                 value="{{ rev_filters.tu_ngay }}"
+                 {% if rev_date_error %}aria-invalid="true" aria-describedby="rev-date-error"{% endif %}>
+        </div>
+        <div class="col-lg-2 col-md-4">
+          <label class="form-label" for="rev-den-ngay">Đến ngày</label>
+          <input id="rev-den-ngay" name="den_ngay" type="date"
+                 class="form-control{% if rev_date_error %} is-invalid{% endif %}"
+                 value="{{ rev_filters.den_ngay }}"
+                 {% if rev_date_error %}aria-invalid="true" aria-describedby="rev-date-error"{% endif %}>
+        </div>
+        <div class="col-lg-4 col-md-4">
+          <label class="form-label" for="rev-chi-nhanh">Chi nhánh</label>
+          <select id="rev-chi-nhanh" name="chi_nhanh" class="form-select">
+            <option value="">Tất cả chi nhánh</option>
+            {% for branch in branches %}
+              <option value="{{ branch.MaChiNhanh }}" {% if branch.MaChiNhanh == rev_filters.chi_nhanh %}selected{% endif %}>
+                {{ branch.TenRap }}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-lg-2 col-md-6">
+          <label class="form-label" for="rev-so-ve">Số vé tối thiểu</label>
+          <input id="rev-so-ve" name="so_ve_toi_thieu" type="number" min="0" step="1"
+                 class="form-control{% if min_tickets_error %} is-invalid{% endif %}"
+                 value="{{ rev_filters.so_ve_toi_thieu }}"
+                 {% if min_tickets_error %}aria-invalid="true" aria-describedby="rev-tickets-error"{% endif %}>
+        </div>
+        <div class="col-lg-2 col-md-6 d-grid">
+          <button type="submit" class="btn btn-primary">Thống kê</button>
+        </div>
+      </div>
+
+      {% if rev_date_error %}
+        <div id="rev-date-error" class="date-range-error" role="alert">{{ rev_date_error }}</div>
+      {% endif %}
+      {% if min_tickets_error %}
+        <div id="rev-tickets-error" class="date-range-error" role="alert">{{ min_tickets_error }}</div>
+      {% endif %}
+    </form>
+
+    {% if rev_error %}
+      <div class="alert alert-danger mb-0" role="alert">{{ rev_error }}</div>
+    {% elif rev_date_error or min_tickets_error %}
+      <p class="text-muted small mb-0">Vui lòng điều chỉnh điều kiện lọc hợp lệ rồi bấm Thống kê.</p>
+    {% elif revenue_rows %}
+      <div class="row g-4 align-items-start">
+        <div class="col-xl-7">
+          <div class="table-responsive border rounded-3">
+            <table class="table table-hover align-middle mb-0">
+              <thead>
+                <tr>
+                  <th scope="col">Phim</th>
+                  <th scope="col" class="text-end">Số suất</th>
+                  <th scope="col" class="text-end">Số vé</th>
+                  <th scope="col" class="text-end">Doanh thu vé ↓</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for row in revenue_rows %}
+                  <tr>
+                    <td>
+                      <div class="film-cell">
+                        {{ render_poster(row.MaPhim, row.TenPhim) }}
+                        <span class="film-title">{{ row.TenPhim }}</span>
+                      </div>
+                    </td>
+                    <td class="text-end">{{ row.SoSuat }}</td>
+                    <td class="text-end">{{ row.SoVe }}</td>
+                    <td class="text-end revenue-value">{{ format_vnd(row.DoanhThuVe) }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="col-xl-5">
+          <div class="chart-card">
+            <h3 class="chart-title">Biểu đồ doanh thu vé (VNĐ · sắp giảm dần)</h3>
+            {% if all_zero_revenue %}
+              <p class="chart-zero-note">Tất cả phim đều có doanh thu 0 đ trong khoảng đã chọn.</p>
+            {% endif %}
+            <div class="bar-chart">
+              {% for row in revenue_rows %}
+                <div class="bar-item">
+                  <div class="bar-label-row">
+                    <span class="bar-film">{{ row.TenPhim }}</span>
+                    <strong class="bar-money {% if loop.first and row.DoanhThuVe > 0 %}is-top{% endif %}">{{ format_vnd(row.DoanhThuVe) }}</strong>
+                  </div>
+                  <div class="bar-track" aria-hidden="true">
+                    <div class="bar-fill {% if loop.first %}is-top{% elif loop.index == 2 %}is-second{% endif %}"
+                         style="width: {{ row.bar_pct }}%;"></div>
+                  </div>
+                </div>
+              {% endfor %}
+            </div>
+          </div>
+        </div>
+      </div>
+    {% elif not page_error %}
+      <div class="empty-state-inline">
+        <h3>Không có dữ liệu doanh thu phù hợp</h3>
+        <p>Thử mở rộng khoảng ngày, chọn tất cả chi nhánh hoặc giảm số vé tối thiểu.</p>
+        <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('stats') }}">Đặt lại bộ lọc</a>
+      </div>
+    {% endif %}
+  </section>
+
+  <!-- PHẦN B: SƠ ĐỒ GHẾ & GỢI Ý GHẾ LIỀN NHAU -->
+  <section id="so-do-ghe" class="panel stats-section" aria-labelledby="section-seat-title">
+    <div class="section-header">
+      <h2 id="section-seat-title">Phần B · Sơ đồ ghế phòng chiếu &amp; Gợi ý ghế liền nhau</h2>
+      <span class="section-pill is-accent">Phòng 3 hàng × 6 ghế (A01–C06)</span>
+    </div>
+
+    <form class="mb-4" method="post" action="{{ url_for('stats') }}#so-do-ghe" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="tu_ngay" value="{{ rev_filters.tu_ngay }}">
+      <input type="hidden" name="den_ngay" value="{{ rev_filters.den_ngay }}">
+      <input type="hidden" name="chi_nhanh" value="{{ rev_filters.chi_nhanh }}">
+      <input type="hidden" name="so_ve_toi_thieu" value="{{ rev_filters.so_ve_toi_thieu }}">
+      <div class="row g-3 align-items-start">
+        <div class="col-lg-7 col-md-7">
+          <label class="form-label" for="seat-suat">Chọn suất chiếu</label>
+          <select id="seat-suat" name="suat" class="form-select{% if suat_error %} is-invalid{% endif %}"
+                  {% if suat_error %}aria-invalid="true" aria-describedby="seat-suat-error"{% endif %}>
+            {% if not showtime_list %}
+              <option value="">Chưa có suất chiếu</option>
+            {% endif %}
+            {% for sc in showtime_list %}
+              <option value="{{ sc.MaSuatChieu }}" {% if sc.MaSuatChieu == selected_suat %}selected{% endif %}>
+                {{ sc.MaSuatChieu }} – {{ sc.TenPhim }} · {{ sc.TenRap }} · {{ sc.MaPhong }} ({{ sc.LoaiPhong }}) · {{ sc.NgayChieu.strftime('%d/%m/%Y') }} {{ sc.KhungGioChieu.strftime('%H:%M') }}
+              </option>
+            {% endfor %}
+          </select>
+          {% if suat_error %}
+            <div id="seat-suat-error" class="invalid-feedback">{{ suat_error }}</div>
+          {% endif %}
+        </div>
+        <div class="col-lg-3 col-md-3">
+          <label class="form-label" for="seat-count">Số ghế cần tìm (1–10)</label>
+          <input id="seat-count" name="so_ghe" type="number" min="1" max="10" step="1"
+                 class="form-control{% if seat_count_error %} is-invalid{% endif %}"
+                 value="{{ so_ghe_raw }}"
+                 {% if seat_count_error %}aria-invalid="true" aria-describedby="seat-count-error"{% endif %}>
+          {% if seat_count_error %}
+            <div id="seat-count-error" class="invalid-feedback">{{ seat_count_error }}</div>
+          {% endif %}
+        </div>
+        <div class="col-lg-2 col-md-2 d-grid">
+          <span class="form-label d-none d-md-block invisible" aria-hidden="true">&nbsp;</span>
+          <button type="submit" class="btn btn-primary" {% if not showtime_list %}disabled{% endif %}>Gợi ý</button>
+        </div>
+      </div>
+    </form>
+
+    {% if suggestion and not seat_rows %}
+      <div class="suggestion-card is-{{ suggestion.kind }} mb-3" role="{{ 'alert' if suggestion.kind in ('error', 'stale') else 'status' }}">
+        <strong class="suggestion-title">{{ suggestion.title }}</strong>
+        <p class="suggestion-desc mb-0">{{ suggestion.message }}</p>
+      </div>
+    {% endif %}
+
+    {% if seat_map_error %}
+      <div class="alert alert-danger mb-0" role="alert">
+        Không thể tải dữ liệu sơ đồ ghế từ CSDL: {{ seat_map_error }}
+      </div>
+    {% elif seat_rows %}
+      {% if is_sample_map %}
+        <div class="alert alert-warning py-2 px-3 small mb-3" role="status">
+          CSDL hiện chưa có đủ bảng ghế/vé nên đang hiển thị sơ đồ ghế mẫu cho phòng {{ selected_row.MaPhong if selected_row else 'P01' }}.
+        </div>
+      {% endif %}
+
+      <div class="row g-4 align-items-start">
+        <div class="col-xl-7">
+          <div class="seat-stage">
+            <div class="cinema-screen" aria-hidden="true">
+              <svg viewBox="0 0 460 28" width="100%" height="28" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M 8 22 Q 230 2 452 22" stroke="#7A1414" stroke-width="5" stroke-linecap="round"/>
+                <path d="M 16 25 Q 230 8 444 25" stroke="#E71A0F" stroke-width="1.5" stroke-opacity="0.45" stroke-linecap="round"/>
+              </svg>
+              <span>MÀN HÌNH</span>
+            </div>
+
+            <div class="seat-grid" role="group" aria-label="Sơ đồ ghế phòng chiếu">
+              {% for r in seat_rows %}
+                <div class="seat-row">
+                  <span class="seat-row-label" aria-hidden="true">{{ r.row }}</span>
+                  <div class="seat-row-cells">
+                    {% for seat in r.seats %}
+                      {% set state_class = 'is-suggested' if seat.is_suggested else ('is-sold' if seat.status == 'DA_BAN' else ('is-holding' if seat.status == 'DANG_GIU_CHO' else 'is-empty')) %}
+                      {% set type_class = 'type-' ~ seat.type|lower %}
+                      <span class="seat-cell {{ state_class }} {{ type_class }}"
+                            data-seat-code="{{ seat.code }}"
+                            title="{{ seat.code }} · {{ seat.type_label }} · {{ seat.status_label }}"
+                            aria-label="Ghế {{ seat.code }}, loại {{ seat.type_label }}, {{ seat.status_label }}">
+                        {{ seat.code }}
+                      </span>
+                    {% endfor %}
+                  </div>
+                </div>
+              {% endfor %}
+            </div>
+          </div>
+        </div>
+
+        <div class="col-xl-5">
+          {% if suggestion %}
+            <div class="suggestion-card is-{{ suggestion.kind }} mb-3" role="{{ 'alert' if suggestion.kind in ('error', 'stale') else 'status' }}">
+              <strong class="suggestion-title">{{ suggestion.title }}</strong>
+              <p class="suggestion-desc mb-0">{{ suggestion.message }}</p>
+            </div>
+          {% endif %}
+
+          <div class="legend-card">
+            <h3 class="legend-title">Chú thích trạng thái &amp; loại ghế</h3>
+            <div class="legend-grid">
+              <div class="legend-item">
+                <span class="legend-swatch is-empty type-thuong"></span>
+                <span>Trống (Thường)</span>
+              </div>
+              <div class="legend-item">
+                <span class="legend-swatch is-empty type-vip"></span>
+                <span>Trống (VIP)</span>
+              </div>
+              <div class="legend-item">
+                <span class="legend-swatch is-empty type-sweetbox"></span>
+                <span>Trống (Sweetbox)</span>
+              </div>
+              <div class="legend-item">
+                <span class="legend-swatch is-holding"></span>
+                <span>Đang giữ chỗ</span>
+              </div>
+              <div class="legend-item">
+                <span class="legend-swatch is-sold"></span>
+                <span>Đã bán</span>
+              </div>
+              <div class="legend-item">
+                <span class="legend-swatch is-suggested"></span>
+                <span>Ghế được gợi ý</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    {% elif not page_error %}
+      <div class="empty-state-inline">
+        <h3>Chưa có sơ đồ ghế để hiển thị</h3>
+        <p>Chọn một suất chiếu ở phía trên để xem sơ đồ ghế và gợi ý dãy ghế trống liền nhau.</p>
+      </div>
+    {% endif %}
+  </section>
+{% endblock %}
