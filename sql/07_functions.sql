@@ -79,9 +79,10 @@ GO
      - Kiểm theo thứ tự ở Hợp đồng mục 4b: suất tồn tại, chưa bắt đầu (BatDau lấy từ
        v_SuatChieuThoiGian, mục 1c), 1 ≤ @SoGhe ≤ 10.
      - Trạng thái ghế theo RB8d: ghế BẬN nếu có vé của suất này thuộc đơn DA_THANH_TOAN, hoặc
-       thuộc đơn CHO_THANH_TOAN chưa quá T phút (T lấy từ fn_ThoiHanGiuCho(), mục 1c).
-       "Chưa quá T phút" hiểu là ThoiGianDat + T >= thời điểm hiện tại, giống SEAT_MAP_SQL của
-       ứng dụng. Đơn chờ đã quá T phút mà chưa được sp_XuLyDonQuaHan dọn thì ghế coi như trống.
+       thuộc đơn CHO_THANH_TOAN còn hạn T phút (T lấy từ fn_ThoiHanGiuCho(), mục 1c).
+       Mốc hết hạn dùng DATETIME2(0) giống sp_XuLyDonQuaHan.
+       Đơn hết hạn khi ThoiGianDat + T <= thời điểm hiện tại đã làm tròn tới giây.
+       Đơn chờ hết hạn chưa được dọn thì ghế vẫn được coi là trống.
      - Con trỏ duyệt ghế của phòng theo SoGhe tăng dần. SoGhe luôn có dạng chữ cái + 2 chữ số
        (CK_Ghe_SoGhe) nên thứ tự chuỗi chính là thứ tự hàng rồi số: A01, A02, …, A10, B01.
      - Vòng lặp đếm ghế trống liên tiếp; đếm lại từ đầu khi gặp ghế bận, sang hàng mới, hoặc
@@ -136,7 +137,7 @@ BEGIN
                           AND v.SoGhe       = g.SoGhe
                           AND (dh.TrangThai = 'DA_THANH_TOAN'
                                OR (dh.TrangThai = 'CHO_THANH_TOAN'
-                                   AND DATEADD(MINUTE, @T, dh.ThoiGianDat) >= @BayGio)))
+                                   AND DATEADD(MINUTE, @T, dh.ThoiGianDat) > CAST(@BayGio AS DATETIME2(0)))))
                     THEN 1 ELSE 0 END AS BIT) AS Ban
         FROM dbo.GHE AS g
         WHERE g.MaChiNhanh = @MaChiNhanh

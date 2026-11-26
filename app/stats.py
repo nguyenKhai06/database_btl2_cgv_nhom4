@@ -25,7 +25,7 @@ SELECT
     CASE
         WHEN dh.TrangThai = 'DA_THANH_TOAN' THEN 'DA_BAN'
         WHEN dh.TrangThai = 'CHO_THANH_TOAN'
-             AND DATEADD(MINUTE, dbo.fn_ThoiHanGiuCho(), dh.ThoiGianDat) >= SYSDATETIME()
+             AND DATEADD(MINUTE, dbo.fn_ThoiHanGiuCho(), dh.ThoiGianDat) > CAST(SYSDATETIME() AS DATETIME2(0))
              THEN 'DANG_GIU_CHO'
         ELSE 'TRONG'
     END AS TrangThaiGhe
