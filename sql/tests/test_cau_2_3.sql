@@ -5,6 +5,10 @@
 -- Đơn đã thanh toán trong quá khứ được nạp bằng cờ NAP_LICH_SU giống 08_seed.sql (Hợp đồng mục 7).
 USE CGV_Nhom4;
 GO
+-- sqlcmd bản ODBC mặc định tắt QUOTED_IDENTIFIER; DON_HANG có chỉ mục UNIQUE lọc nên phải bật
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
 SET NOCOUNT ON;
 BEGIN TRAN;
 

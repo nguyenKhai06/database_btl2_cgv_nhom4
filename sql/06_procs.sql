@@ -68,7 +68,7 @@ GO
 --   Bảng: VE, DON_HANG, SUAT_CHIEU (bảng của câu 2.1), BO_PHIM.
 --   Chỉ tính vé của đơn DA_THANH_TOAN, suất có ngày chiếu trong [@TuNgay, @DenNgay],
 --   lọc chi nhánh nếu @MaChiNhanh khác NULL.
---   DoanhThuVe = tổng GiaVe (giá niêm yết của từng vé). Không dùng DON_HANG.TongTien
+--   DoanhThuVe = tổng GiaVe (giá niêm yết của từng vé), cộng ở kiểu BIGINT để tổng lớn không tràn INT. Không dùng DON_HANG.TongTien
 --   vì TongTien gồm cả combo và khuyến mãi tính trên cả đơn, không chia được theo phim.
 --   SoSuat = số suất của phim có ít nhất một vé đã bán trong khoảng ngày.
 --   HAVING: chỉ giữ phim bán được từ @SoVeToiThieu vé trở lên (NULL coi như 0).
@@ -85,7 +85,7 @@ BEGIN
            p.TenPhim,
            COUNT(DISTINCT sc.MaSuatChieu)  AS SoSuat,
            COUNT(*)                        AS SoVe,
-           SUM(v.GiaVe)                    AS DoanhThuVe
+           SUM(CONVERT(BIGINT, v.GiaVe))   AS DoanhThuVe
     FROM dbo.VE v
     JOIN dbo.DON_HANG dh
          ON dh.MaDonHang = v.MaDonHang
