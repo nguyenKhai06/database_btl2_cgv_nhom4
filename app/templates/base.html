@@ -3,45 +3,81 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}{% endblock %} · CGV Nhóm 4 – Quản trị</title>
+  <title>{% block title %}{% endblock %} · CGV Nhóm 4</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap/bootstrap.min.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
 </head>
 <body>
 {% set notices = get_flashed_messages(with_categories=true) %}
-<div class="app-shell">
-  <aside class="sidebar">
-    <a class="brand" href="{{ url_for('index') }}">
-      <span class="brand-mark" aria-hidden="true">▶</span>
-      <span><strong>CGV Nhóm 4</strong><small>Quản trị rạp · CO2014</small></span>
-    </a>
-    <p class="nav-group">Chức năng quản trị</p>
-    <nav class="nav flex-column" aria-label="Điều hướng chính">
-      <a class="nav-link {{ 'active' if request.endpoint in ('index', 'edit_showtime') }}" href="{{ url_for('index') }}"
-         {% if request.endpoint in ('index', 'edit_showtime') %}aria-current="page"{% endif %}>Lịch chiếu</a>
-      <a class="nav-link {{ 'active' if request.endpoint == 'add_showtime' }}" href="{{ url_for('add_showtime') }}"
-         {% if request.endpoint == 'add_showtime' %}aria-current="page"{% endif %}>Thêm suất chiếu</a>
-      <a class="nav-link {{ 'active' if request.endpoint == 'stats' }}" href="{{ url_for('stats') }}"
-         {% if request.endpoint == 'stats' %}aria-current="page"{% endif %}>Thống kê &amp; Sơ đồ ghế</a>
-    </nav>
-  </aside>
-  <main class="main">
-    <div class="main-band"></div>
-    <div class="main-content">
-      {% block content %}{% endblock %}
-    </div>
-  </main>
-</div>
+{% set is_schedule_nav = request.endpoint in ('index', 'add_showtime', 'edit_showtime') %}
+{% set is_revenue_nav = request.endpoint == 'stats' and active_stats_tab != 'tim-ghe' %}
+{% set is_seat_nav = request.endpoint == 'stats' and active_stats_tab == 'tim-ghe' %}
 
-<div class="toast-stack">
-  {% for category, message in notices + ([('danger', error_toast)] if error_toast else []) %}
-    <div class="alert alert-{{ category }} shadow-sm alert-dismissible fade show" role="{{ 'alert' if category == 'danger' else 'status' }}">
-      {{ message }}<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand-logo" href="{{ url_for('index') }}">
+      <svg class="brand-cgv-svg" width="74" height="30" viewBox="0 0 126 50" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <!-- Chữ CGV bo tròn đan liền -->
+        <g stroke="#E71A0F" stroke-width="10.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M 31 19.5 A 13.5 13.5 0 1 0 31.5 39"/>
+          <path d="M 61.5 19.5 A 13.5 13.5 0 1 0 66.5 29.5 H 54"/>
+          <path d="M 70.5 19 L 84.5 43 L 98.5 19"/>
+        </g>
+        <!-- Hoa thị 7 cánh đỏ - cam đặc trưng góc trên phải -->
+        <g stroke-width="3.5" stroke-linecap="round">
+          <line x1="110.2" y1="8.6" x2="107.6" y2="2.6" stroke="#E71A0F"/>
+          <line x1="113.8" y1="8.5" x2="116.6" y2="2.5" stroke="#F58220"/>
+          <line x1="116.2" y1="10.8" x2="122.4" y2="8.2" stroke="#E71A0F"/>
+          <line x1="116.0" y1="14.2" x2="121.8" y2="17.2" stroke="#F58220"/>
+          <line x1="112.2" y1="15.8" x2="112.2" y2="20.6" stroke="#E71A0F"/>
+          <line x1="108.6" y1="14.2" x2="103.2" y2="16.8" stroke="#E71A0F"/>
+          <line x1="108.4" y1="10.8" x2="102.6" y2="8.0" stroke="#F58220"/>
+        </g>
+      </svg>
+      <span class="visually-hidden">CGV </span><span class="brand-team-text">Nhóm 4</span>
+    </a>
+
+    <nav class="header-tabs" aria-label="Điều hướng chính">
+      <a class="header-tab {% if is_schedule_nav %}is-active{% endif %}"
+         href="{{ url_for('index') }}"
+         {% if is_schedule_nav %}aria-current="page"{% endif %}>Lịch chiếu</a>
+      <a class="header-tab {% if is_revenue_nav %}is-active{% endif %}"
+         href="{{ url_for('stats', trang='doanh-thu') }}"
+         {% if is_revenue_nav %}aria-current="page"{% endif %}>Doanh thu</a>
+      <a class="header-tab {% if is_seat_nav %}is-active{% endif %}"
+         href="{{ url_for('stats', trang='tim-ghe') }}"
+         {% if is_seat_nav %}aria-current="page"{% endif %}>Tìm ghế</a>
+    </nav>
+
+    <div class="header-actions">
+      <a class="btn-cgv-primary" href="{{ url_for('add_showtime') }}">Thêm suất chiếu</a>
     </div>
-  {% endfor %}
-</div>
+  </div>
+</header>
+
+{% set all_flashes = notices + ([('danger', error_toast)] if error_toast and ('danger', error_toast) not in notices else []) %}
+{% if all_flashes %}
+  <div class="flash-region" aria-live="polite">
+    {% for category, message in all_flashes %}
+      {% set tone = 'is-success' if category == 'success' else ('is-warning' if category == 'warning' else 'is-danger') %}
+      <div class="flash-banner {{ tone }}" role="{{ 'alert' if tone == 'is-danger' else 'status' }}">
+        <span>{{ message }}</span>
+        <button type="button" class="flash-close" data-dismiss-banner aria-label="Đóng thông báo">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+            <path d="M2.5 2.5L11.5 11.5M11.5 2.5L2.5 11.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+    {% endfor %}
+  </div>
+{% endif %}
+
+<main class="page-container">
+  {% block content %}{% endblock %}
+</main>
 
 <script src="{{ url_for('static', filename='vendor/bootstrap/bootstrap.bundle.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/datepicker.js') }}" defer></script>
 {% block scripts %}{% endblock %}
 </body>
 </html>

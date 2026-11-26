@@ -14,7 +14,14 @@ from showtimes import (
     VALID_FORMATS,
     build_date_cards,
     dub_label,
+    fetch_holding_counts,
+    fetch_room_seat_counts,
+    fetch_room_timeline,
+    fetch_showtime_spans,
     film_poster,
+    format_date_dmy,
+    format_heading_date,
+    format_int_vn,
     search_showtimes,
     showtime_error,
     showtime_options,
@@ -39,7 +46,7 @@ INSERT_SHOWTIME = "EXEC dbo.sp_SuatChieu_Them ?, ?, ?, ?, ?, ?, ?, ?"
 UPDATE_SHOWTIME = "EXEC dbo.sp_SuatChieu_Sua ?, ?, ?, ?, ?, ?, ?, ?"
 DELETE_SHOWTIME = "EXEC dbo.sp_SuatChieu_Xoa ?"
 
-FILTER_KEYS = ("phim", "chi_nhanh", "dinh_dang", "tu_ngay", "den_ngay")
+FILTER_KEYS = ("phim", "chi_nhanh", "dinh_dang", "tu_ngay", "den_ngay", "xem")
 _LAST_RESULTS: OrderedDict[str, dict] = OrderedDict()
 _MAX_CACHED_SESSIONS = 32
 
@@ -71,14 +78,85 @@ def _is_valid_date_range(filters: dict[str, str]) -> bool:
     return start <= end
 
 
+def _enrich_and_group_schedule(rows: list[dict], multi_day: bool) -> tuple[list[dict], list[dict], int]:
+    """Gắn thông tin giờ từ v_SuatChieuThoiGian và gom nhóm theo phòng cho Lưới giờ."""
+    if not rows:
+        return [], [], 0
+    try:
+        spans = fetch_showtime_spans(rows)
+    except pyodbc.Error:
+        spans = {}
+    try:
+        holding_map = fetch_holding_counts([str(r.get("MaSuatChieu", "")) for r in rows])
+    except pyodbc.Error:
+        holding_map = {}
+
+    enriched = []
+    groups_map: OrderedDict[tuple, dict] = OrderedDict()
+    distinct_rooms = set()
+
+    for r in rows:
+        code = str(r.get("MaSuatChieu") or "").strip()
+        sp = spans.get(code)
+        start_str = sp["GioBatDau"] if sp else (r["KhungGioChieu"].strftime("%H:%M") if r.get("KhungGioChieu") else "09:00")
+        end_str = sp["GioKetThuc"] if sp else (r["GioKetThuc"].strftime("%H:%M") if r.get("GioKetThuc") else "11:00")
+        start_min = sp["PhutBatDau"] if sp else 540
+        dur_min = sp["ThoiLuongPhut"] if sp else 120
+
+        vis_start = max(540, min(1425, start_min))
+        vis_end = max(vis_start + 15, min(1440, start_min + dur_min))
+        left_pct = round((vis_start - 540) * 100 / 900, 3)
+        width_pct = round((vis_end - vis_start) * 100 / 900, 3)
+
+        item = {
+            **r,
+            "GioBatDauText": start_str,
+            "GioKetThucText": end_str,
+            "LeftPct": left_pct,
+            "WidthPct": width_pct,
+            "SoVeDangGiu": holding_map.get(code, 0),
+        }
+        enriched.append(item)
+
+        branch_code = str(r.get("MaChiNhanh") or "").strip()
+        room_code = str(r.get("MaPhong") or "").strip()
+        distinct_rooms.add((branch_code, room_code))
+        day_val = r.get("NgayChieu")
+        g_key = (day_val if multi_day else None, branch_code, room_code)
+        if g_key not in groups_map:
+            groups_map[g_key] = {
+                "MaChiNhanh": branch_code,
+                "TenRap": r.get("TenRap", ""),
+                "MaPhong": room_code,
+                "LoaiPhong": r.get("LoaiPhong", ""),
+                "NgayChieu": day_val,
+                "NgayISO": day_val.isoformat() if hasattr(day_val, "isoformat") else str(day_val or ""),
+                "NgayNgan": day_val.strftime("%d/%m") if hasattr(day_val, "strftime") else "",
+                "items": [],
+            }
+        groups_map[g_key]["items"].append(item)
+
+    return enriched, list(groups_map.values()), len(distinct_rooms)
+
+
 @app.context_processor
 def template_helpers():
     token = _session_cache_key()
+    stats_src = request.form if request.method == "POST" else request.args
+    raw_trang = stats_src.get("trang", "").strip()
+    active_stats_tab = (
+        "tim-ghe"
+        if (raw_trang == "tim-ghe" or (request.endpoint == "stats" and request.method == "POST" and not raw_trang))
+        else "doanh-thu"
+    )
     return {
         "csrf_token": token,
         "film_poster": film_poster,
         "dub_label": dub_label,
         "format_vnd": format_vnd,
+        "format_dmy": format_date_dmy,
+        "format_int_vn": format_int_vn,
+        "active_stats_tab": active_stats_tab,
     }
 
 
@@ -93,43 +171,21 @@ def check_form_token():
 @app.get("/")
 def index():
     today = date.today()
-    default_from = today.isoformat()
-    default_to = (today + timedelta(days=6)).isoformat()
+    view_mode = "luoi" if request.args.get("xem") == "luoi" else "bang"
+    default_day = today.isoformat()
 
     filters = {
         "phim": request.args.get("phim", "").strip(),
         "chi_nhanh": request.args.get("chi_nhanh", "").strip(),
         "dinh_dang": request.args.get("dinh_dang", "").strip(),
-        "tu_ngay": request.args.get("tu_ngay", "").strip() or default_from,
-        "den_ngay": request.args.get("den_ngay", "").strip() or default_to,
+        "tu_ngay": request.args.get("tu_ngay", "").strip() or default_day,
+        "den_ngay": request.args.get("den_ngay", "").strip() or default_day,
+        "xem": view_mode,
     }
     if filters["dinh_dang"] not in ("", *VALID_FORMATS):
         filters["dinh_dang"] = ""
 
-    date_cards = build_date_cards(today, 7)
     delete_error = session.pop("delete_modal_error", None)
-
-    try:
-        options = showtime_options()
-    except pyodbc.Error as error:
-        return render_template(
-            "index.html",
-            error=showtime_error(error)[1],
-            filters=filters,
-            options={"films": [], "branches": [], "rooms": []},
-            date_cards=date_cards,
-            formats=VALID_FORMATS,
-            rows=[],
-            delete_error=delete_error,
-        ), 503
-
-    selected_film_name = ""
-    for film in options["films"]:
-        if film["MaPhim"] == filters["phim"]:
-            selected_film_name = film["TenPhim"]
-            break
-    if filters["phim"] and not selected_film_name:
-        selected_film_name = filters["phim"]
 
     date_error = None
     from_date = None
@@ -142,6 +198,53 @@ def index():
     else:
         if from_date > to_date:
             date_error = "Từ ngày phải ≤ Đến ngày"
+
+    ref_day = from_date or today
+    if today <= ref_day <= today + timedelta(days=6):
+        strip_start = today
+    else:
+        strip_start = ref_day - timedelta(days=3)
+    date_cards = build_date_cards(strip_start, 7)
+
+    prev_day_iso = (ref_day - timedelta(days=1)).isoformat()
+    next_day_iso = (ref_day + timedelta(days=1)).isoformat()
+    if not date_error and from_date == to_date:
+        heading_title = format_heading_date(from_date)
+    elif not date_error and from_date and to_date:
+        heading_title = f"{from_date.strftime('%d/%m/%Y')} – {to_date.strftime('%d/%m/%Y')}"
+    else:
+        heading_title = format_heading_date(today)
+
+    try:
+        options = showtime_options()
+    except pyodbc.Error as error:
+        return render_template(
+            "index.html",
+            error=showtime_error(error)[1],
+            filters=filters,
+            delete_filters=filters,
+            options={"films": [], "branches": [], "rooms": []},
+            date_cards=date_cards,
+            formats=VALID_FORMATS,
+            rows=[],
+            room_groups=[],
+            distinct_room_count=0,
+            view_mode=view_mode,
+            heading_title=heading_title,
+            prev_day_iso=prev_day_iso,
+            next_day_iso=next_day_iso,
+            today_iso=today.isoformat(),
+            active_day=None,
+            delete_error=delete_error,
+        ), 503
+
+    selected_film_name = ""
+    for film in options["films"]:
+        if film["MaPhim"] == filters["phim"]:
+            selected_film_name = film["TenPhim"]
+            break
+    if filters["phim"] and not selected_film_name:
+        selected_film_name = filters["phim"]
 
     showing_previous = False
     error_message = None
@@ -172,10 +275,18 @@ def index():
             status = 503
 
     active_day = filters["tu_ngay"] if (not date_error and filters["tu_ngay"] == filters["den_ngay"]) else None
+    enriched_rows, room_groups, distinct_room_count = _enrich_and_group_schedule(rows, multi_day=(active_day is None))
 
     return render_template(
         "index.html",
-        rows=rows,
+        rows=enriched_rows,
+        room_groups=room_groups,
+        distinct_room_count=distinct_room_count,
+        view_mode=view_mode,
+        heading_title=heading_title,
+        prev_day_iso=prev_day_iso,
+        next_day_iso=next_day_iso,
+        today_iso=today.isoformat(),
         error=error_message,
         date_error=date_error,
         showing_previous=showing_previous,
@@ -188,6 +299,25 @@ def index():
         formats=VALID_FORMATS,
         delete_error=delete_error,
     ), status
+
+
+@app.get("/suat-chieu/lich-phong")
+def room_schedule_api():
+    """Endpoint GET chỉ đọc lấy các suất trong ngày của một phòng từ dbo.v_SuatChieuThoiGian."""
+    branch = request.args.get("chi_nhanh", "").strip()
+    room = request.args.get("phong", "").strip()
+    raw_day = request.args.get("ngay", "").strip()
+    try:
+        parsed_day = date.fromisoformat(raw_day)
+    except ValueError:
+        return jsonify(items=[]), 200
+    if not branch or not room:
+        return jsonify(items=[]), 200
+    try:
+        items = fetch_room_timeline(branch, room, parsed_day)
+        return jsonify(items=items), 200
+    except pyodbc.Error as error:
+        return jsonify(items=[], error=showtime_error(error)[1]), 503
 
 
 @app.route("/suat-chieu/them", methods=["GET", "POST"])
@@ -214,6 +344,19 @@ def find_showtime(ma):
 
 def showtime_form(ma=None):
     values = {"LongTieng": "N"}
+    if not ma and request.method == "GET":
+        prefill_map = {
+            "MaChiNhanh": request.args.get("chi_nhanh", "").strip(),
+            "MaPhong": request.args.get("phong", "").strip(),
+            "NgayChieu": request.args.get("ngay", "").strip(),
+            "KhungGioChieu": request.args.get("gio", "").strip(),
+            "MaPhim": request.args.get("phim", "").strip(),
+            "DinhDangChieu": request.args.get("dinh_dang", "").strip(),
+        }
+        for k, v in prefill_map.items():
+            if v:
+                values[k] = v
+
     field_errors = {}
     banner = None
     status = 200
@@ -235,6 +378,8 @@ def showtime_form(ma=None):
                 )
             except pyodbc.Error as error:
                 fields, message = showtime_error(error)
+                if not fields and parse_error(error)[0] == 52201:
+                    fields = ("KhungGioChieu",)
                 field_errors = dict.fromkeys(fields, message)
                 if not fields:
                     banner = message
@@ -252,15 +397,44 @@ def showtime_form(ma=None):
     except pyodbc.Error as error:
         return render_template("showtime_form.html", ma=ma, banner=banner or showtime_error(error)[1]), 503
 
+    try:
+        seat_counts = fetch_room_seat_counts()
+    except pyodbc.Error:
+        seat_counts = {}
+    if seat_counts and options.get("rooms"):
+        options = {
+            **options,
+            "rooms": [
+                {
+                    **rm,
+                    "SoGhe": seat_counts.get((str(rm.get("MaChiNhanh", "")).strip(), str(rm.get("MaPhong", "")).strip()), 0),
+                }
+                for rm in options["rooms"]
+            ],
+        }
+
     sold = row["SoVeDaBan"] if row else 0
     if row and (sold or request.method == "GET"):
         # Khi đã có vé, trả lại các giá trị trong CSDL cho những ô bị khóa.
         for field in FIELDS:
             if field != "LongTieng" or request.method == "GET":
                 values[field] = str(row[field])
+
+    initial_timeline = []
+    sel_branch = values.get("MaChiNhanh", "").strip()
+    sel_room = values.get("MaPhong", "").strip()
+    sel_day_raw = values.get("NgayChieu", "").strip()
+    if sel_branch and sel_room and sel_day_raw:
+        try:
+            sel_day = date.fromisoformat(sel_day_raw[:10])
+            initial_timeline = fetch_room_timeline(sel_branch, sel_room, sel_day)
+        except (ValueError, pyodbc.Error):
+            initial_timeline = []
+
     return render_template(
         "showtime_form.html", ma=ma, values=values, sold=sold, options=options,
         field_errors=field_errors, banner=banner, error_toast=banner,
+        initial_timeline=initial_timeline,
     ), status
 
 
@@ -272,6 +446,8 @@ def delete_showtime(ma):
         for key in FILTER_KEYS
         if request.form.get(key, "").strip()
     }
+    if kept_filters.get("xem") not in ("luoi", "bang"):
+        kept_filters.pop("xem", None)
     if source == "index" and not _is_valid_date_range(kept_filters):
         last_entry = _get_last_entry()
         if last_entry is not None:
@@ -306,13 +482,16 @@ def delete_showtime(ma):
 def stats():
     today = date.today()
     src = request.form if request.method == "POST" else request.args
+    is_suggest_post = request.method == "POST"
+    raw_trang = src.get("trang", "").strip()
+    active_tab = "tim-ghe" if (raw_trang == "tim-ghe" or (is_suggest_post and not raw_trang)) else "doanh-thu"
+
     rev_filters = {
         "tu_ngay": src.get("tu_ngay", "").strip() or today.replace(day=1).isoformat(),
         "den_ngay": src.get("den_ngay", "").strip() or today.isoformat(),
         "chi_nhanh": src.get("chi_nhanh", "").strip(),
         "so_ve_toi_thieu": src["so_ve_toi_thieu"].strip() if "so_ve_toi_thieu" in src else "0",
     }
-    is_suggest_post = request.method == "POST"
     selected_suat = src.get("suat", "").strip()
     if is_suggest_post:
         so_ghe_raw = src.get("so_ghe", "").strip()
@@ -336,6 +515,7 @@ def stats():
     rev_error = None
     revenue_rows = []
     max_revenue = 0
+    total_revenue = 0
     all_zero_revenue = False
 
     from_date = to_date = None
@@ -353,8 +533,9 @@ def stats():
         min_tickets_error = "Số vé tối thiểu phải là số nguyên từ 0 đến 2.147.483.647."
 
     if rev_date_error or min_tickets_error:
-        status = 422
-    elif not page_error:
+        if active_tab == "doanh-thu":
+            status = 422
+    elif not page_error and active_tab == "doanh-thu":
         try:
             raw_rev = revenue_stats(
                 from_date,
@@ -366,7 +547,8 @@ def stats():
             all_zero_revenue = bool(raw_rev) and max_revenue == 0
             for r in raw_rev:
                 rev_val = int(r.get("DoanhThuVe") or 0)
-                pct = round(rev_val * 100 / max_revenue, 1) if max_revenue > 0 else 0
+                total_revenue += rev_val
+                pct = round(rev_val * 100 / max_revenue, 2) if max_revenue > 0 else 0
                 revenue_rows.append({**r, "DoanhThuVe": rev_val, "bar_pct": pct})
         except pyodbc.Error as error:
             rev_error = showtime_error(error)[1]
@@ -389,21 +571,23 @@ def stats():
             seat_count_error = "Số ghế phải là số nguyên từ 1 đến 10."
         if suat_error or seat_count_error:
             status = 422
-    elif "so_ghe" in src and seat_count is None:
+    elif active_tab == "tim-ghe" and "so_ghe" in src and seat_count is None:
         seat_count_error = "Số ghế phải là số nguyên từ 1 đến 10."
         status = 422
 
     suggestion = None
+    raw_suggest_text = None
     seat_rows = []
     seat_map_error = None
     is_sample_map = False
 
-    if not page_error:
+    if not page_error and active_tab == "tim-ghe":
         try:
             if is_suggest_post and not suat_error and not seat_count_error:
                 # Chỉ gọi dọn đơn qua execute() trên POST hợp lệ trước khi gọi hàm gợi ý và đọc sơ đồ
                 cleanup_expired_orders()
                 raw_suggest = suggest_seats(selected_suat, seat_count)
+                raw_suggest_text = None if raw_suggest is None else str(raw_suggest).strip()
                 suggestion = parse_seat_suggestion(raw_suggest, seat_count)
 
             # Đọc sơ đồ ghế (chỉ đọc trên GET; trên POST đọc sau khi dọn đơn & gợi ý để đối chiếu)
@@ -427,13 +611,16 @@ def stats():
 
     return render_template(
         "stats.html",
+        active_tab=active_tab,
         page_error=page_error,
         branches=branches,
         rev_filters=rev_filters,
         rev_date_error=rev_date_error,
         min_tickets_error=min_tickets_error,
+        min_tickets_val=min_tickets if min_tickets is not None else 0,
         rev_error=rev_error,
         revenue_rows=revenue_rows,
+        total_revenue=total_revenue,
         all_zero_revenue=all_zero_revenue,
         showtime_list=showtime_list,
         selected_suat=selected_suat,
@@ -442,6 +629,7 @@ def stats():
         so_ghe_raw=so_ghe_raw,
         seat_count_error=seat_count_error,
         suggestion=suggestion,
+        raw_suggest_text=raw_suggest_text,
         seat_rows=seat_rows,
         seat_map_error=seat_map_error,
         is_sample_map=is_sample_map,

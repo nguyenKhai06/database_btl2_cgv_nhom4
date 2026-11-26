@@ -1,168 +1,146 @@
+/* Điều khiển Màn 3.2: lọc nhanh, lưới giờ, thanh chi tiết suất, thêm suất từ chỗ trống, sắp xếp bảng, xóa suất */
 (() => {
-  const normalizeText = (value) =>
-    (value || "")
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .replace(/đ/gi, "d")
-      .toLowerCase()
-      .trim();
+  const filterForm = document.getElementById("schedule-filter-form");
+  const phimSelect = document.getElementById("filter-phim");
+  const branchSelect = document.getElementById("filter-chi-nhanh");
+  const formatHidden = document.getElementById("filter-dinh-dang");
+  const fromIso = document.getElementById("tu_ngay");
+  const toIso = document.getElementById("den_ngay");
+  const fromDisp = document.getElementById("tu_ngay_display");
+  const toDisp = document.getElementById("den_ngay_display");
 
-  // 1. Searchable catalog combobox for Phim (chỉ lọc danh mục để chọn MaPhim)
-  const combobox = document.querySelector("[data-film-combobox]");
-  if (combobox) {
-    const hiddenInput = combobox.querySelector("#filter-phim");
-    const searchInput = combobox.querySelector("#film-search");
-    const clearBtn = combobox.querySelector(".film-combo-clear");
-    const listbox = combobox.querySelector("#film-listbox");
-    const options = Array.from(listbox.querySelectorAll(".film-option"));
-    const emptyHint = listbox.querySelector(".film-option-empty");
-
-    const openList = () => {
-      listbox.hidden = false;
-      searchInput.setAttribute("aria-expanded", "true");
-    };
-    const closeList = () => {
-      listbox.hidden = true;
-      searchInput.setAttribute("aria-expanded", "false");
-    };
-    const filterOptions = (keyword) => {
-      const needle = normalizeText(keyword);
-      let visibleCount = 0;
-      for (const option of options) {
-        const isAll = option.dataset.value === "";
-        const match = !needle || isAll || normalizeText(option.dataset.search).includes(needle);
-        option.hidden = !match;
-        if (match && !isAll) visibleCount += 1;
-      }
-      if (emptyHint) emptyHint.hidden = !(needle && visibleCount === 0);
-    };
-    const selectOption = (option) => {
-      hiddenInput.value = option.dataset.value || "";
-      searchInput.value = option.dataset.label || "";
-      clearBtn.hidden = !hiddenInput.value;
-      for (const item of options) {
-        item.classList.toggle("is-selected", item === option);
-      }
-      closeList();
-    };
-
-    searchInput.addEventListener("focus", () => {
-      filterOptions(searchInput.value);
-      openList();
-    });
-    searchInput.addEventListener("input", () => {
-      filterOptions(searchInput.value);
-      openList();
-      if (!searchInput.value.trim()) {
-        hiddenInput.value = "";
-        clearBtn.hidden = true;
-      }
-    });
-    searchInput.addEventListener("keydown", (event) => {
-      if (event.key === "Escape") {
-        closeList();
-      } else if (event.key === "Enter" && !listbox.hidden) {
-        const firstMatch = options.find((item) => !item.hidden && item.dataset.value !== "");
-        if (firstMatch && searchInput.value.trim()) {
-          event.preventDefault();
-          selectOption(firstMatch);
+  const syncSafeDatesBeforeQuickSubmit = () => {
+    if (!window.CGVDate || !fromIso || !toIso) return;
+    if (!window.CGVDate.parseISO(fromIso.value) || !window.CGVDate.parseISO(toIso.value) || fromIso.value > toIso.value) {
+      const fallback = filterForm?.dataset.safeDay || "";
+      if (fallback) {
+        fromIso.value = fallback;
+        toIso.value = fallback;
+        const p = window.CGVDate.parseISO(fallback);
+        if (p && fromDisp && toDisp) {
+          fromDisp.value = p.dmy;
+          toDisp.value = p.dmy;
         }
       }
-    });
-
-    for (const option of options) {
-      option.addEventListener("mousedown", (event) => {
-        event.preventDefault();
-      });
-      option.addEventListener("click", () => {
-        selectOption(option);
-      });
-    }
-
-    clearBtn.addEventListener("click", () => {
-      selectOption(options[0]);
-      searchInput.focus();
-    });
-
-    const syncClosedState = () => {
-      closeList();
-      if (!hiddenInput.value) {
-        searchInput.value = "";
-      } else {
-        const current = options.find((item) => item.dataset.value === hiddenInput.value);
-        if (current) searchInput.value = current.dataset.label || "";
-      }
-    };
-
-    combobox.addEventListener("focusout", (event) => {
-      if (!combobox.contains(event.relatedTarget)) {
-        syncClosedState();
-      }
-    });
-
-    combobox.addEventListener("keydown", (event) => {
-      if (event.key === "Escape") {
-        syncClosedState();
-        searchInput.focus();
-      }
-    });
-
-    document.addEventListener("click", (event) => {
-      if (!combobox.contains(event.target)) {
-        syncClosedState();
-      }
-    });
-  }
-
-  // 2. Filter form date validation & 7-day quick selector cards
-  const filterForm = document.getElementById("schedule-filter-form");
-  const fromInput = document.getElementById("tu_ngay");
-  const toInput = document.getElementById("den_ngay");
-  const dateErrorEl = document.getElementById("date-range-error");
-  const prevNotice = document.getElementById("previous-results-notice");
-  const dayCards = Array.from(document.querySelectorAll("[data-date-card]"));
-
-  const setDateError = (hasError) => {
-    if (!fromInput || !toInput || !dateErrorEl) return;
-    fromInput.classList.toggle("is-invalid", hasError);
-    toInput.classList.toggle("is-invalid", hasError);
-    if (hasError) {
-      fromInput.setAttribute("aria-invalid", "true");
-      toInput.setAttribute("aria-invalid", "true");
-      dateErrorEl.textContent = "Từ ngày phải ≤ Đến ngày";
-      dateErrorEl.hidden = false;
-      if (prevNotice) prevNotice.hidden = false;
-      for (const card of dayCards) card.classList.remove("is-active");
-    } else {
-      fromInput.removeAttribute("aria-invalid");
-      toInput.removeAttribute("aria-invalid");
-      dateErrorEl.hidden = true;
     }
   };
 
-  if (filterForm && fromInput && toInput) {
-    filterForm.addEventListener("submit", (event) => {
-      if (fromInput.value && toInput.value && fromInput.value > toInput.value) {
-        event.preventDefault();
-        setDateError(true);
-      } else {
-        setDateError(false);
-      }
-    });
+  if (filterForm) {
+    for (const sel of [phimSelect, branchSelect]) {
+      if (!sel) continue;
+      sel.addEventListener("change", () => {
+        syncSafeDatesBeforeQuickSubmit();
+        filterForm.submit();
+      });
+    }
 
-    for (const card of dayCards) {
-      card.addEventListener("click", (event) => {
-        event.preventDefault();
-        const picked = card.dataset.dateCard;
-        fromInput.value = picked;
-        toInput.value = picked;
-        setDateError(false);
+    for (const fmtBtn of filterForm.querySelectorAll("[data-format-filter]")) {
+      fmtBtn.addEventListener("click", () => {
+        if (!formatHidden) return;
+        formatHidden.value = fmtBtn.dataset.formatFilter || "";
+        syncSafeDatesBeforeQuickSubmit();
         filterForm.submit();
       });
     }
   }
 
-  // 3. Client-side sorting on column headers (default: Ngày -> Giờ -> Rạp)
+  // Vạch giờ hiện tại trên Lưới giờ (chỉ hiện khi đang xem hôm nay)
+  const nowWrap = document.getElementById("timeline-now-wrap");
+  const nowLine = document.getElementById("timeline-now-line");
+  const nowBadge = document.getElementById("timeline-now-badge");
+  if (nowWrap && nowLine && nowBadge) {
+    const updateNowLine = () => {
+      const now = new Date();
+      const minutes = now.getHours() * 60 + now.getMinutes();
+      if (minutes < 540 || minutes > 1440) {
+        nowWrap.hidden = true;
+        return;
+      }
+      const pct = ((minutes - 540) / 900) * 100;
+      const leftVal = `${pct.toFixed(3)}%`;
+      nowLine.style.left = leftVal;
+      nowBadge.style.left = leftVal;
+      const hh = String(now.getHours()).padStart(2, "0");
+      const mm = String(now.getMinutes()).padStart(2, "0");
+      nowBadge.textContent = `${hh}:${mm}`;
+      nowWrap.hidden = false;
+    };
+    updateNowLine();
+    window.setInterval(updateNowLine, 60000);
+  }
+
+  // Bấm một suất trên Lưới giờ -> hiện thanh chi tiết nền #18202F
+  const detailBar = document.getElementById("showtime-detail-bar");
+  const showtimeBlocks = Array.from(document.querySelectorAll(".showtime-block[data-ma]"));
+  if (detailBar && showtimeBlocks.length) {
+    const elCode = document.getElementById("detail-code");
+    const elFilm = document.getElementById("detail-film");
+    const elMeta = document.getElementById("detail-meta");
+    const elSold = document.getElementById("detail-sold");
+    const elHoldingWrap = document.getElementById("detail-holding-wrap");
+    const elHolding = document.getElementById("detail-holding");
+    const btnEdit = document.getElementById("detail-edit-link");
+    const btnDelete = document.getElementById("detail-delete-btn");
+
+    const selectBlock = (btn) => {
+      for (const b of showtimeBlocks) {
+        const active = b === btn;
+        b.classList.toggle("is-selected", active);
+        b.setAttribute("aria-pressed", active ? "true" : "false");
+      }
+      elCode.textContent = `Suất ${btn.dataset.ma}`;
+      elFilm.textContent = btn.dataset.film || "";
+      elMeta.textContent = `${btn.dataset.rap}, Phòng ${btn.dataset.phong} ${btn.dataset.dinhDang}. ${btn.dataset.gio}, ${btn.dataset.ngonNgu}`;
+      elSold.textContent = `${btn.dataset.sold || "0"} vé`;
+
+      const holding = Number(btn.dataset.holding || "0");
+      if (elHoldingWrap && elHolding) {
+        if (holding > 0) {
+          elHolding.textContent = `${holding} vé`;
+          elHoldingWrap.hidden = false;
+        } else {
+          elHoldingWrap.hidden = true;
+        }
+      }
+
+      btnEdit.href = btn.dataset.editUrl || "#";
+      btnDelete.dataset.ma = btn.dataset.ma || "";
+      btnDelete.dataset.action = btn.dataset.deleteUrl || "#";
+      btnDelete.dataset.summary = btn.dataset.summary || "";
+      detailBar.hidden = false;
+    };
+
+    for (const btn of showtimeBlocks) {
+      btn.addEventListener("click", (event) => {
+        event.stopPropagation();
+        selectBlock(btn);
+      });
+    }
+  }
+
+  // Bấm vào chỗ trống trên hàng của một phòng -> mở /suat-chieu/them điền sẵn rạp, phòng, ngày, giờ (làm tròn 15 phút)
+  for (const track of document.querySelectorAll(".timeline-track[data-add-base]")) {
+    track.addEventListener("click", (event) => {
+      if (event.target.closest(".showtime-block")) return;
+      const rect = track.getBoundingClientRect();
+      if (!rect.width) return;
+      const ratio = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+      const rawMinutes = ratio * 900;
+      const snappedOffset = Math.min(885, Math.max(0, Math.round(rawMinutes / 15) * 15));
+      const totalMinutes = 540 + snappedOffset;
+      const hh = String(Math.floor(totalMinutes / 60)).padStart(2, "0");
+      const mm = String(totalMinutes % 60).padStart(2, "0");
+
+      const url = new URL(track.dataset.addBase, window.location.origin);
+      url.searchParams.set("chi_nhanh", track.dataset.branch || "");
+      url.searchParams.set("phong", track.dataset.room || "");
+      url.searchParams.set("ngay", track.dataset.day || "");
+      url.searchParams.set("gio", `${hh}:${mm}`);
+      window.location.href = url.toString();
+    });
+  }
+
+  // Sắp xếp theo cột ở kiểu Bảng
   const table = document.getElementById("schedule-table");
   if (table) {
     const tbody = table.querySelector("tbody");
@@ -187,12 +165,10 @@
         rows.sort((rowA, rowB) => {
           const valA = rowA.children[colIdx]?.dataset.sortValue ?? "";
           const valB = rowB.children[colIdx]?.dataset.sortValue ?? "";
-          let cmp = 0;
-          if (sortType === "number") {
-            cmp = Number(valA) - Number(valB);
-          } else {
-            cmp = valA.localeCompare(valB, "vi", { numeric: true, sensitivity: "base" });
-          }
+          const cmp =
+            sortType === "number"
+              ? Number(valA) - Number(valB)
+              : valA.localeCompare(valB, "vi", { numeric: true, sensitivity: "base" });
           return activeDir === "asc" ? cmp : -cmp;
         });
 
@@ -211,7 +187,7 @@
     }
   }
 
-  // 4. Delete confirmation modal + auto-reopen on SQL failure
+  // Modal xác nhận xóa + tự mở lại khi SQL trả lỗi (52011 / 52999)
   const modalEl = document.getElementById("confirm-delete");
   if (modalEl) {
     const deleteForm = document.getElementById("delete-showtime-form");
@@ -226,19 +202,19 @@
       }
     };
 
-    for (const btn of document.querySelectorAll(".js-delete-showtime")) {
-      btn.addEventListener("click", () => {
-        deleteForm.action = btn.dataset.action;
-        codeEl.textContent = btn.dataset.ma || "";
-        const summary = btn.dataset.summary || "";
-        summaryEl.textContent = summary;
-        summaryEl.hidden = !summary;
-        summaryInput.value = summary;
-        errorBox.textContent = "";
-        errorBox.hidden = true;
-        openModal();
-      });
-    }
+    document.addEventListener("click", (event) => {
+      const btn = event.target.closest(".js-delete-showtime");
+      if (!btn) return;
+      deleteForm.action = btn.dataset.action || "#";
+      codeEl.textContent = btn.dataset.ma || "";
+      const summary = btn.dataset.summary || "";
+      summaryEl.textContent = summary;
+      summaryEl.hidden = !summary;
+      summaryInput.value = summary;
+      errorBox.textContent = "";
+      errorBox.hidden = true;
+      openModal();
+    });
 
     if (modalEl.dataset.autoOpen === "true") {
       openModal();
