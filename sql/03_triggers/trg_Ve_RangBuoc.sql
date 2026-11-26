@@ -1,4 +1,4 @@
--- 03_triggers/trg_Ve_RangBuoc.sql  (Người 1)
+-- 03_triggers/trg_Ve_RangBuoc.sql 
 -- Câu 1.1: các ràng buộc ngữ nghĩa của VE.
 --   RB1  mọi vé trong một đơn cùng một suất chiếu                              → 51001
 --   RB5  bảng giá của vé khớp loại ghế, định dạng chiếu, loại ngày của suất    → 51002
@@ -13,7 +13,7 @@
 --   Lúc đó đơn đã là DA_THANH_TOAN, nếu kiểm luôn "chỉ sửa vé của đơn chờ" (51006) thì việc thanh
 --   toán sẽ tự chặn chính nó. Nên vé chỉ đổi ThoiGianInVe thì chỉ kiểm RB8 (giờ in vé hợp lệ).
 --
--- Giới hạn đã biết (ghi trong báo cáo):
+-- Giới hạn đã biết:
 --   * Ngày lễ không lưu trong CSDL, nên bảng giá loại NGAY_LE được chấp nhận mà không kiểm loại ngày.
 --   * DoiTuongKhachHang (người lớn, HSSV, trẻ em) không có trong CSDL để đối chiếu, nên không kiểm.
 USE CGV_Nhom4;

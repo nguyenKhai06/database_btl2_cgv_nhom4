@@ -22,6 +22,8 @@ GO
 -- 03: trigger, mỗi file một dòng
 :r 03_triggers/trg_DonHang_TrangThai.sql
 :r 03_triggers/trg_Ve_RangBuoc.sql
+:r 03_triggers/trg_SuatChieu_KhongChongLap.sql
+:r 03_triggers/trg_BoPhim_ThoiLuong.sql
 
 :r 04_tongtien.sql
 :r 05_crud_suatchieu.sql
