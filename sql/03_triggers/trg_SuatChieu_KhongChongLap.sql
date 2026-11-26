@@ -1,9 +1,4 @@
--- 03_triggers/trg_SuatChieu_KhongChongLap.sql  (Người 2)
--- Câu 2.2.1 (và 1.1): RB4, hai suất chiếu cùng phòng không được giao nhau về thời gian → 52201.
--- DML có thể vi phạm: INSERT SUAT_CHIEU; UPDATE SUAT_CHIEU (NgayChieu, KhungGioChieu, MaPhim,
--- MaChiNhanh, MaPhong); UPDATE BO_PHIM.ThoiLuong (xem trg_BoPhim_ThoiLuong).
--- Giờ bắt đầu, kết thúc lấy từ v_SuatChieuThoiGian (DATETIME2, nên suất qua nửa đêm vẫn đúng).
--- Suất sau bắt đầu đúng lúc suất trước kết thúc là hợp lệ.
+-- trg_SuatChieu_KhongChongLap: RB4, câu 2.2.1 → 52201
 USE CGV_Nhom4;
 GO
 SET ANSI_NULLS ON;
@@ -26,8 +21,6 @@ BEGIN
             @aBD DATETIME2(0), @aKT DATETIME2(0), @bBD DATETIME2(0), @bKT DATETIME2(0),
             @msg NVARCHAR(400);
 
-    -- Bảng SUAT_CHIEU lúc này đã chứa các dòng mới, nên so mỗi suất vừa ghi với mọi suất khác
-    -- cùng phòng là bắt được cả hai dòng mới chồng nhau trong cùng một câu lệnh.
     SELECT TOP (1)
            @a = a.MaSuatChieu, @aBD = a.BatDau, @aKT = a.KetThuc,
            @b = b.MaSuatChieu, @bBD = b.BatDau, @bKT = b.KetThuc,

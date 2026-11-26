@@ -1,6 +1,4 @@
--- 03_triggers/trg_BoPhim_ThoiLuong.sql  (Người 2)
--- Câu 2.2.1 (và 1.1): RB4 phía BO_PHIM. Tăng ThoiLuong làm giờ kết thúc mọi suất của phim lùi lại,
--- có thể lấn sang suất sau trong cùng phòng → 52201. Giảm thời lượng không thể gây chồng giờ.
+-- trg_BoPhim_ThoiLuong: RB4 khi tăng ThoiLuong, câu 2.2.1 → 52201
 USE CGV_Nhom4;
 GO
 SET ANSI_NULLS ON;

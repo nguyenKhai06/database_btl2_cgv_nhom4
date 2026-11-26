@@ -1,4 +1,4 @@
--- 03_triggers/trg_DonHang_TrangThai.sql  (Người 1)
+-- 03_triggers/trg_DonHang_TrangThai.sql 
 -- Câu 1.1: RB8 (vòng đời đơn hàng, giữ chỗ T phút).
 -- Quy ước: Hợp đồng chung mục 3 (vòng đời), 5 (mã lỗi 51007, 51008), 6b (mẫu trigger), 7 (cờ NAP_LICH_SU).
 --

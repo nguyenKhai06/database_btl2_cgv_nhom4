@@ -1,5 +1,4 @@
 -- tests/trg_BoPhim_ThoiLuong_test.sql: kiểm trigger RB4 trên BO_PHIM.ThoiLuong (câu 2.2.1).
--- Chạy sau run_all.sql. Mỗi dòng in ra phải bắt đầu bằng PASS. Không để lại dữ liệu.
 USE CGV_Nhom4;
 GO
 SET NOCOUNT ON;
@@ -24,9 +23,9 @@ BEGIN
            ('TPH3', N'Phim thử 240 phút', 240, DATEADD(DAY, -10, @HomNay), N'Tiếng Việt', 'P');
     INSERT dbo.DINH_DANG_PHIM (MaPhim, DinhDang) VALUES ('TPH1', '2D'), ('TPH2', '2D'), ('TPH3', '2D');
     INSERT dbo.SUAT_CHIEU (MaSuatChieu, NgayChieu, KhungGioChieu, DinhDangChieu, LongTieng, MaPhim, MaChiNhanh, MaPhong)
-    VALUES ('TSC1', @D,                  '19:30', '2D', 'N', 'TPH1', 'TCN1', 'TP1'),   -- 19:30–21:30
-           ('TSC3', @D,                  '23:00', '2D', 'N', 'TPH2', 'TCN1', 'TP1'),   -- 23:00–00:30
-           ('TSC5', DATEADD(DAY, 1, @D), '01:00', '2D', 'N', 'TPH1', 'TCN1', 'TP1')    -- 01:00–03:00;
+    VALUES ('TSC1', @D,                  '19:30', '2D', 'N', 'TPH1', 'TCN1', 'TP1'),
+           ('TSC3', @D,                  '23:00', '2D', 'N', 'TPH2', 'TCN1', 'TP1'),
+           ('TSC5', DATEADD(DAY, 1, @D), '01:00', '2D', 'N', 'TPH1', 'TCN1', 'TP1');
 END;
 GO
 PRINT N'--- A. Câu hợp lệ ---';
