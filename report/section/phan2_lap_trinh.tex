@@ -1,0 +1,154 @@
+% =====================================================================
+\subsection{Câu 2.1: Thủ tục thêm, sửa, xóa suất chiếu}
+
+\canbosung{Trình bày sp\_SuatChieu\_Them, sp\_SuatChieu\_Sua, sp\_SuatChieu\_Xoa trên bảng SUAT\_CHIEU: tham số, các kiểm tra và thông báo lỗi (52001--52011), khi nào được xóa và vì sao cần xóa (xem quy định ở Mục \ref{sec:suaxoa}), mã nguồn và ví dụ minh họa.}
+
+% =====================================================================
+\subsection{Câu 2.2.1: Trigger kiểm tra ràng buộc nghiệp vụ}
+
+\canbosung{Trình bày trigger RB4 (hai suất cùng phòng không chồng giờ): trg\_SuatChieu\_KhongChongLap, trg\_BoPhim\_ThoiLuong; liệt kê các thao tác DML có thể gây vi phạm (INSERT, UPDATE SUAT\_CHIEU; UPDATE ThoiLuong của BO\_PHIM); mã nguồn và ví dụ minh họa.}
+
+% =====================================================================
+\subsection{Câu 2.2.2: Trigger tính thuộc tính dẫn xuất \texttt{TongTien}}
+\label{sec:222}
+\subsubsection{Thuộc tính dẫn xuất và công thức}
+
+Tổng tiền thanh toán của đơn hàng là thuộc tính suy diễn trong BTL1 (RB10). Ở BTL2, thuộc tính này được lưu thành cột \texttt{DON\_HANG.TongTien} (số nguyên, mặc định 0) và được giữ đúng bằng trigger: mỗi khi dữ liệu nguồn thay đổi, \texttt{TongTien} của các đơn liên quan được tính lại tự động. Gọi $S$ là tổng tiền trước giảm của đơn hàng:
+\[
+S = \sum_{\text{vé của đơn}} \texttt{GiaVe} \;+\; \sum_{\text{combo của đơn}} \texttt{SoLuong} \times \texttt{COMBO.Gia}
+\]
+\[
+\texttt{MucGiam} =
+\begin{cases}
+\left\lfloor S \times \texttt{GiaTriUuDai} / 100 \right\rfloor & \text{voucher phần trăm} \\
+\min(\texttt{GiaTriUuDai},\, S) & \text{voucher số tiền cố định} \\
+0 & \text{thẻ quà tặng hoặc không có khuyến mãi}
+\end{cases}
+\]
+\[
+\texttt{TongTien} = S - \texttt{MucGiam} \geq 0
+\]
+
+Công thức chỉ nằm ở một chỗ là view \texttt{v\_TongTienDon} (Mục \ref{sec:helpers}); các trigger đọc kết quả từ view thay vì tự tính lại. Trong view, mỗi tổng (tiền vé, tiền combo) được tính riêng cho từng đơn bằng \texttt{CROSS APPLY} rồi mới ghép lại, tránh việc kết đồng thời VE và CO\_MUA\_COMBO làm nhân bản dòng và cộng tiền gấp nhiều lần.
+
+\textbf{Thuộc tính dẫn xuất khác cần tính trước.} \texttt{TongTien} dùng \texttt{GiaVe} của vé. \texttt{GiaVe} được lưu sẵn, và \texttt{trg\_Ve\_RangBuoc} bảo đảm nó bằng \texttt{GiaNiemYet} của bảng giá ngay khi vé được thêm hoặc sửa (RB5). Vì vậy không có thuộc tính dẫn xuất nào cần được tính trước \texttt{TongTien}.
+
+\textbf{Chỉ tính lại đơn đang chờ thanh toán.} Đơn đã thanh toán là hóa đơn đã chốt: \texttt{TongTien} được tính lần cuối đúng lúc đơn chuyển sang ``đã thanh toán'', sau đó không đổi nữa, kể cả khi giá combo hay khuyến mãi thay đổi về sau. Đơn hết hạn cũng không được tính lại. Điều này phù hợp giả định của BTL1: giao dịch đã thanh toán được chốt và hệ thống không hỗ trợ đổi vé hay hoàn tiền.
+
+\subsubsection{Các thao tác DML làm \texttt{TongTien} thay đổi}
+
+Dựa vào công thức, \texttt{TongTien} phụ thuộc dữ liệu của 5 bảng; mỗi bảng có một trigger bắt các thao tác làm thay đổi phần dữ liệu đó:
+
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+{\small
+\begin{tabularx}{\textwidth}{|L{3.9cm}|L{3.3cm}|Y|L{3.2cm}|}
+\hline
+\textbf{Trigger} & \textbf{Bảng, sự kiện} & \textbf{Thao tác DML làm TongTien đổi} & \textbf{Đơn bị ảnh hưởng} \\
+\hline
+trg\_Ve\_TongTien & VE: AFTER INSERT, UPDATE, DELETE & Thêm vé; xóa vé; sửa \texttt{GiaVe} hoặc chuyển vé sang đơn khác (\texttt{MaDonHang}) & Đơn của vé mới và đơn của vé cũ \\
+\hline
+trg\_CoMuaCombo\_TongTien & CO\_MUA\_COMBO: AFTER INSERT, UPDATE, DELETE & Thêm combo vào đơn; xóa combo khỏi đơn; sửa \texttt{SoLuong}, \texttt{MaCombo}, \texttt{MaDonHang} & Đơn của dòng mới và đơn của dòng cũ \\
+\hline
+trg\_DonHang\_TongTien & DON\_HANG: AFTER INSERT, UPDATE & Áp dụng, đổi hoặc bỏ khuyến mãi (\texttt{MaKhuyenMai}); đơn chuyển từ ``chờ thanh toán'' sang ``đã thanh toán'' (chốt) & Chính các đơn đó \\
+\hline
+trg\_KhuyenMai\_TongTien & KHUYEN\_MAI: AFTER UPDATE & Sửa \texttt{LoaiVoucher} hoặc \texttt{GiaTriUuDai} & Đơn đang áp dụng khuyến mãi đó \\
+\hline
+trg\_Combo\_TongTien & COMBO: AFTER UPDATE & Sửa \texttt{Gia} của combo & Đơn có mua combo đó \\
+\hline
+\end{tabularx}
+}
+\captionof{table}{Thao tác DML làm thay đổi TongTien}
+\end{center}
+
+Thêm đơn hàng mới không làm \texttt{TongTien} khác 0 vì đơn mới chưa có vé hay combo; xóa đơn hàng không cần tính lại vì đơn không còn tồn tại.
+
+\subsubsection{Thiết kế các trigger}
+
+Mỗi trigger chỉ làm hai việc: (1) xác định tập đơn hàng bị ảnh hưởng, đây là phần khác nhau giữa 5 trigger; (2) gán lại \texttt{TongTien} của các đơn đó từ view, phần này giống nhau ở cả 5 trigger:
+
+\begin{lstlisting}
+UPDATE dh
+SET    dh.TongTien = t.TongTien
+FROM   dbo.DON_HANG      AS dh
+JOIN   dbo.v_TongTienDon AS t ON t.MaDonHang = dh.MaDonHang
+WHERE  dh.TrangThai = 'CHO_THANH_TOAN'
+  AND  dh.TongTien <> t.TongTien
+  AND  dh.MaDonHang IN ( /* tập đơn bị ảnh hưởng */ );
+\end{lstlisting}
+
+\begin{itemize}
+    \item \textbf{trg\_Ve\_TongTien, trg\_CoMuaCombo\_TongTien:} tập đơn là hợp của \texttt{MaDonHang} trong \texttt{inserted} và \texttt{deleted}. Khi xóa chỉ có \texttt{deleted}; khi chuyển một vé từ đơn A sang đơn B, cả hai đơn đều đổi tiền. Câu \texttt{UPDATE} không đụng tới cột liên quan đến tiền (ví dụ chỉ gán \texttt{ThoiGianInVe} lúc thanh toán) được bỏ qua ngay đầu trigger.
+    \item \textbf{trg\_DonHang\_TongTien:} kết \texttt{inserted} với \texttt{deleted} để nhận ra hai trường hợp: (a) đơn đang chờ có \texttt{MaKhuyenMai} thay đổi, so sánh qua \texttt{ISNULL} vì phép \texttt{<>} giữa NULL và một giá trị cho kết quả UNKNOWN; (b) đơn vừa chuyển sang đã thanh toán, lúc trigger chạy đơn đã mang trạng thái mới nên phải nhận diện bằng cặp trạng thái cũ, mới. Đây là lần tính chốt.
+    \item \textbf{trg\_KhuyenMai\_TongTien:} tập đơn là các đơn đang chờ có \texttt{MaKhuyenMai} thuộc \texttt{inserted}.
+    \item \textbf{trg\_Combo\_TongTien:} \texttt{inserted} chỉ chứa combo, nên phải đi qua bảng trung gian: combo đổi giá $\rightarrow$ CO\_MUA\_COMBO $\rightarrow$ đơn có mua combo đó.
+\end{itemize}
+
+\textbf{Trigger kích hoạt trigger.} Các trigger trên ghi vào \texttt{DON\_HANG.TongTien}, việc đó kích hoạt các trigger \texttt{UPDATE} khác của DON\_HANG, gồm \texttt{trg\_DonHang\_TrangThai} và \texttt{trg\_DonHang\_TongTien}. Các trigger này đều thoát ngay ở dòng đầu khi cột chúng quan tâm không bị đụng (kiểm tra bằng hàm \texttt{UPDATE(cột)}), nên không xảy ra vòng lặp. Điều kiện \texttt{dh.TongTien <> t.TongTien} còn bỏ qua những đơn có số tiền không đổi, giảm số lần kích hoạt dây chuyền.
+
+\subsubsection{Mã nguồn}
+
+\lstinputlisting{code/04_tongtien.sql}
+
+\subsubsection{Minh họa}
+
+Kịch bản dưới đây (tệp \texttt{04\_tongtien\_test.sql}) chạy nối tiếp trong một giao dịch, mỗi bước là một thao tác DML trong bảng ở trên; giá một vé là 75.000 đồng, combo TCB1 giá 50.000 đồng, TCB2 giá 30.000 đồng. Cột ``Mong đợi'' được tính độc lập với view.
+
+{\small
+\renewcommand{\arraystretch}{1.25}
+\begin{longtable}{|c|L{7.2cm}|r|r|}
+\hline
+\textbf{Bước} & \textbf{Thao tác} & \textbf{Mong đợi} & \textbf{TongTien} \\
+\hline
+\endfirsthead
+\hline
+\textbf{Bước} & \textbf{Thao tác} & \textbf{Mong đợi} & \textbf{TongTien} \\
+\hline
+\endhead
+1 & Thêm 2 vé vào đơn TDH1 bằng một câu INSERT & 150.000 & 150.000 \\
+\hline
+2 & Thêm combo TCB1 $\times$ 2 vào TDH1 & 250.000 & 250.000 \\
+\hline
+3 & Sửa số lượng combo thành 3 & 300.000 & 300.000 \\
+\hline
+4 & Xóa 1 vé của TDH1 & 225.000 & 225.000 \\
+\hline
+5 & Chuyển vé còn lại từ TDH1 sang TDH2 (cả hai đơn tính lại) & 150.000 / 75.000 & 150.000 / 75.000 \\
+\hline
+6 & Xóa combo của TDH1 & 0 & 0 \\
+\hline
+7 & Đơn TDH3 có voucher 10\%, 1 vé + TCB2 $\times$ 1: $S$ = 105.000 & 94.500 & 94.500 \\
+\hline
+8 & Sửa voucher thành 20\% (trigger trên KHUYEN\_MAI) & 84.000 & 84.000 \\
+\hline
+9 & Đổi sang voucher giảm cố định 20.000 & 85.000 & 85.000 \\
+\hline
+10 & Bỏ khuyến mãi (giá trị $\rightarrow$ NULL) & 105.000 & 105.000 \\
+\hline
+11 & Gắn lại voucher 20\% (NULL $\rightarrow$ giá trị) & 84.000 & 84.000 \\
+\hline
+12 & Combo TCB2 tăng giá lên 40.000: $S$ = 115.000 & 92.000 & 92.000 \\
+\hline
+13 & Đơn TDH4 (1 vé + TCB1 $\times$ 1) thanh toán: chốt số tiền & 125.000 & 125.000 \\
+\hline
+14 & Combo TCB1 tăng giá lên 99.000 sau khi TDH4 đã thanh toán: hóa đơn giữ nguyên (view tính theo giá mới ra 174.000) & 125.000 & 125.000 \\
+\hline
+15 & Đơn TDH5 quá hạn bị dọn bởi sp\_XuLyDonQuaHan: vé bị xóa nhưng TongTien không tính lại & 75.000 & 75.000 \\
+\hline
+16 & Mọi đơn đang chờ: TongTien lưu khớp TongTien của view & 0 đơn lệch & 0 đơn lệch \\
+\hline
+\end{longtable}
+\captionof{table}{Kết quả minh họa trigger TongTien}
+}
+
+Bước 14 cho thấy rõ quy tắc chốt hóa đơn: cùng một lần tăng giá combo, đơn đang chờ được tính lại (bước 12), còn đơn đã thanh toán giữ nguyên số tiền khách đã trả.
+
+% =====================================================================
+\subsection{Câu 2.3: Thủ tục truy vấn}
+
+\canbosung{Trình bày sp\_TraCuuSuatChieu (2 bảng trở lên, WHERE, ORDER BY) và sp\_ThongKeDoanhThuPhim (hàm tổng hợp, GROUP BY, HAVING, WHERE, ORDER BY): tham số, câu truy vấn, lý do tính doanh thu bằng tổng GiaVe, ví dụ minh họa.}
+
+% =====================================================================
+\subsection{Câu 2.4: Hàm}
+
+\canbosung{Trình bày fn\_HangThanhVien (quy định hạng ở Mục \ref{sec:hang}) và fn\_GoiYGheLienTiep: tham số và kiểm tra tham số, con trỏ, IF/LOOP, giá trị trả về, ví dụ minh họa.}
