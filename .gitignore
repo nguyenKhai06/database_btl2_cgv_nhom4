@@ -10,3 +10,20 @@ app/.env
 # Hệ điều hành
 Thumbs.db
 .DS_Store
+
+# latex
+report/build/
+*.aux
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.synctex.gz
+*.toc
+*.lof
+*.lot
+*.bbl
+*.blg
+*.bcf
+*.run.xml
+*.xdv
