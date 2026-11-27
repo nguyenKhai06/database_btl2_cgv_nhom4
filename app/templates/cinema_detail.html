@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% from "_public.html" import poster, rated, day_strip, showtime_button with context %}
+{% block title %}{{ branch.TenRap if branch else 'Rạp' }}{% endblock %}
+{% block content %}
+{% if error %}
+<div class="flash-banner is-danger" role="alert"><span>{{ error }}</span></div>
+{% else %}
+<a class="back-nav-link" href="{{ url_for('cinemas') }}">Tất cả rạp</a>
+<div class="section-head cinema-head">
+  <div>
+    <h1 class="page-title">{{ branch.TenRap }}</h1>
+    <p class="page-lead">{{ branch.DiaChi }}{% if branch.SDT %}. Điện thoại {{ branch.SDT }}{% endif %}</p>
+  </div>
+</div>
+{{ day_strip(days, 'cinema_detail', branch.MaChiNhanh) }}
+{% if films %}
+  {% for f in films %}
+  <div class="surface-panel showtime-group showtime-group-film">
+    <a href="{{ url_for('film_detail', ma=f.ma) }}" tabindex="-1" aria-hidden="true">{{ poster(f.first, 'sm') }}</a>
+    <div class="showtime-group-main">
+      <h2 class="showtime-group-title"><a href="{{ url_for('film_detail', ma=f.ma) }}">{{ f.ten }}</a></h2>
+      <p class="showtime-group-meta">{{ rated(f.first.Rated) }} {{ f.first.ThoiLuong }} phút</p>
+      <div class="showtime-pill-list">
+        {% for s in f['items'] %}{{ showtime_button(s) }}{% endfor %}
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+{% else %}
+  <div class="surface-panel empty-panel">
+    <h2>Rạp chưa có suất chiếu ngày {{ selected_day.strftime('%d/%m') }}</h2>
+    <p>Hãy chọn ngày khác trên dải ngày.</p>
+  </div>
+{% endif %}
+{% endif %}
+{% endblock %}

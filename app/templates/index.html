@@ -1,14 +1,421 @@
-<!doctype html>
-<html lang="vi">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>CGV Nhóm 4</title>
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
-</head>
-<body class="container py-4">
-  <h1 class="h3">Hệ thống đặt vé xem phim – Nhóm 4</h1>
-  <p>Khung ứng dụng BTL2. Các màn hình 3.1, 3.2, 3.3 sẽ được thêm vào đây.</p>
-  <a class="btn btn-primary" href="/health">Kiểm tra kết nối CSDL</a>
-</body>
-</html>
+{% extends "base.html" %}
+{% block title %}Lịch chiếu{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/schedule.js') }}" defer></script>
+{% endblock %}
+
+{% macro calendar_icon() %}
+<svg width="16" height="16" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+  <rect x="2.2" y="3.4" width="13.6" height="12.4" rx="2.2" stroke="currentColor" stroke-width="1.5" />
+  <path d="M5.5 1.8V4.4M12.5 1.8V4.4M2.2 7H15.8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+</svg>
+{% endmacro %}
+
+{% macro date_field(name, field_id, iso_val, label_text, has_error=false, err_id='') %}
+<div class="range-field-box">
+  <label class="field-label field-label-muted" for="{{ field_id }}_display">{{ label_text }}</label>
+  <div class="date-field" data-date-field>
+    <input type="hidden" id="{{ field_id }}" name="{{ name }}" value="{{ iso_val }}" data-date-iso>
+    <div class="date-control-wrap">
+      <input type="text" id="{{ field_id }}_display"
+        class="form-control date-text-input{% if has_error %} is-invalid{% endif %}" value="{{ format_dmy(iso_val) }}"
+        placeholder="dd/mm/yyyy" inputmode="numeric" maxlength="10" autocomplete="off" data-date-display {% if has_error
+        %}aria-invalid="true" {% if err_id %} aria-describedby="{{ err_id }}" {% endif %}{% endif %}>
+      <button type="button" class="date-cal-btn" aria-label="Mở lịch chọn {{ label_text|lower }}" aria-expanded="false"
+        data-date-toggle>
+        {{ calendar_icon() }}
+      </button>
+    </div>
+    <div class="invalid-feedback" data-date-client-error hidden></div>
+    <div class="date-popover" role="dialog" aria-label="Lịch chọn {{ label_text|lower }}" hidden data-date-popover>
+    </div>
+  </div>
+</div>
+{% endmacro %}
+
+{% block content %}
+<div class="schedule-hero">
+  <div class="day-nav-cluster">
+    <a class="day-step-btn"
+      href="{{ url_for('index', phim=filters.phim or None, chi_nhanh=filters.chi_nhanh or None, dinh_dang=filters.dinh_dang or None, tu_ngay=prev_day_iso, den_ngay=prev_day_iso, xem=view_mode) }}"
+      aria-label="Lùi một ngày">
+      <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+        <path d="M11 4L6 9L11 14" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+          stroke-linejoin="round" />
+      </svg>
+    </a>
+
+    <div>
+      <h1 class="page-title">{{ heading_title }}</h1>
+      <p class="page-lead">
+        {{ rows|length }} suất ở {{ distinct_room_count }} phòng. {% if view_mode == 'luoi' %}Thanh dưới mỗi suất là tỉ lệ ghế đã bán. {% if is_staff %}Bấm một suất để xem chi tiết; suất của {{ current_user.ten_chi_nhanh or current_user.chi_nhanh }} sửa được.{% else %}Bấm một suất để xem chi tiết và sơ đồ ghế.{% endif %}{% else %}Bấm tiêu đề cột để sắp xếp hoặc chọn Lưới giờ để xem theo phòng.{% endif %}
+        <span id="previous-results-notice" class="previous-notice ms-1" {% if not showing_previous %}hidden{% endif %}>
+          Đang hiển thị kết quả lần tìm trước
+        </span>
+      </p>
+    </div>
+
+    <a class="day-step-btn"
+      href="{{ url_for('index', phim=filters.phim or None, chi_nhanh=filters.chi_nhanh or None, dinh_dang=filters.dinh_dang or None, tu_ngay=next_day_iso, den_ngay=next_day_iso, xem=view_mode) }}"
+      aria-label="Tiến một ngày">
+      <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+        <path d="M7 4L12 9L7 14" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+          stroke-linejoin="round" />
+      </svg>
+    </a>
+  </div>
+
+  <div class="view-segmented" role="group" aria-label="Chuyển kiểu xem lịch chiếu">
+    <a class="seg-btn {% if view_mode == 'bang' %}is-active{% endif %}"
+      href="{{ url_for('index', phim=filters.phim or None, chi_nhanh=filters.chi_nhanh or None, dinh_dang=filters.dinh_dang or None, tu_ngay=filters.tu_ngay, den_ngay=filters.den_ngay, xem='bang') }}"
+      {% if view_mode=='bang' %}aria-current="page" {% endif %}>Bảng</a>
+    <a class="seg-btn {% if view_mode == 'luoi' %}is-active{% endif %}"
+      href="{{ url_for('index', phim=filters.phim or None, chi_nhanh=filters.chi_nhanh or None, dinh_dang=filters.dinh_dang or None, tu_ngay=filters.tu_ngay, den_ngay=filters.den_ngay, xem='luoi') }}"
+      {% if view_mode=='luoi' %}aria-current="page" {% endif %}>Lưới giờ</a>
+  </div>
+</div>
+
+<form id="schedule-filter-form" class="surface-panel filter-bar" method="get" action="{{ url_for('index') }}"
+  data-safe-day="{{ active_day or today_iso }}" novalidate>
+  <input type="hidden" name="xem" value="{{ view_mode }}">
+  <input type="hidden" id="filter-dinh-dang" name="dinh_dang" value="{{ filters.dinh_dang }}">
+
+  <div class="filter-main-row">
+    <div class="filter-item-film">
+      <label class="field-label field-label-muted" for="filter-phim">Phim</label>
+      <select id="filter-phim" name="phim" class="form-select">
+        <option value="">Tất cả phim</option>
+        {% for film in options.films %}
+        <option value="{{ film.MaPhim }}" {% if film.MaPhim==filters.phim %}selected{% endif %}>
+          {{ film.TenPhim }}
+        </option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="filter-item-branch">
+      <label class="field-label field-label-muted" for="filter-chi-nhanh">Rạp</label>
+      <select id="filter-chi-nhanh" name="chi_nhanh" class="form-select">
+        <option value="">
+          {% if options.branches %}Tất cả {{ options.branches|length }} rạp{% else %}Tất cả rạp{% endif %}
+        </option>
+        {% for branch in options.branches %}
+        <option value="{{ branch.MaChiNhanh }}" {% if branch.MaChiNhanh==filters.chi_nhanh %}selected{% endif %}>
+          {{ branch.TenRap }}
+        </option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="filter-item-format">
+      <span class="field-label field-label-muted" id="format-filter-label">Định dạng</span>
+      <div class="format-filter-group" role="group" aria-labelledby="format-filter-label">
+        <button type="button" class="fmt-filter-btn {% if not filters.dinh_dang %}is-active{% endif %}"
+          data-format-filter="" aria-pressed="{{ 'true' if not filters.dinh_dang else 'false' }}">
+          Tất cả
+        </button>
+        <button type="button" class="fmt-filter-btn {% if filters.dinh_dang == '2D' %}is-active{% endif %}"
+          data-format-filter="2D" aria-pressed="{{ 'true' if filters.dinh_dang == '2D' else 'false' }}">
+          <span class="fmt-dot fmt-dot-2d" aria-hidden="true"></span>2D
+        </button>
+        <button type="button" class="fmt-filter-btn {% if filters.dinh_dang == '3D' %}is-active{% endif %}"
+          data-format-filter="3D" aria-pressed="{{ 'true' if filters.dinh_dang == '3D' else 'false' }}">
+          <span class="fmt-dot fmt-dot-3d" aria-hidden="true"></span>3D
+        </button>
+        <button type="button" class="fmt-filter-btn {% if filters.dinh_dang == 'IMAX' %}is-active{% endif %}"
+          data-format-filter="IMAX" aria-pressed="{{ 'true' if filters.dinh_dang == 'IMAX' else 'false' }}">
+          <span class="fmt-dot fmt-dot-imax" aria-hidden="true"></span>IMAX
+        </button>
+      </div>
+    </div>
+
+    <div class="filter-item-days" role="group" aria-label="Dải 7 ngày">
+      {% for card in date_cards %}
+      <a class="day-pill {% if active_day == card.iso %}is-active{% endif %}" data-date-card="{{ card.iso }}"
+        href="{{ url_for('index', phim=filters.phim or None, chi_nhanh=filters.chi_nhanh or None, dinh_dang=filters.dinh_dang or None, tu_ngay=card.iso, den_ngay=card.iso, xem=view_mode) }}"
+        {% if active_day==card.iso %}aria-current="date" {% endif %}>
+        <span class="day-pill-dow">{{ card.weekday }}</span>
+        <strong class="day-pill-date">{{ card.label }}</strong>
+      </a>
+      {% endfor %}
+    </div>
+  </div>
+
+  <details class="range-drawer" {% if date_error or not active_day %}open{% endif %}>
+    <summary class="range-drawer-summary">Tùy chọn thêm: lọc theo khoảng ngày</summary>
+    <div class="range-drawer-body">
+      {{ date_field('tu_ngay', 'tu_ngay', filters.tu_ngay, 'Từ ngày', date_error, 'date-range-error') }}
+      {{ date_field('den_ngay', 'den_ngay', filters.den_ngay, 'Đến ngày', date_error, 'date-range-error') }}
+      <div>
+        <button type="submit" class="btn-cgv-dark">Tìm</button>
+      </div>
+    </div>
+  </details>
+
+  <div id="date-range-error" class="date-range-error" data-range-error role="alert" {% if not date_error %}hidden{%
+    endif %}>
+    {{ date_error or "Từ ngày phải ≤ Đến ngày" }}
+  </div>
+</form>
+
+{% if error %}
+<div class="flash-banner is-danger mb-3" role="alert">
+  <span>{{ error }}</span>
+</div>
+{% elif rows %}
+{% if view_mode == 'luoi' %}
+<section class="surface-panel timeline-panel" aria-label="Lưới giờ lịch chiếu theo phòng">
+  <div class="timeline-scroll">
+    <div class="timeline-board">
+      <div class="timeline-axis-row" aria-hidden="true">
+        <div class="timeline-axis-spacer"></div>
+        <div class="timeline-axis-track">
+          {% for h in range(9, 25) %}
+          {% set left_pos = ((h - 9) * 100 / 15)|round(3) %}
+          <span class="axis-hour-label {% if loop.first %}is-first{% elif loop.last %}is-last{% endif %}"
+            style="left: {{ left_pos }}%;">
+            {{ '%02d:00'|format(h) }}
+          </span>
+          {% endfor %}
+        </div>
+      </div>
+
+      {% if active_day == today_iso %}
+      <div id="timeline-now-wrap" class="now-line-wrap" hidden aria-hidden="true">
+        <div id="timeline-now-line" class="now-line"></div>
+        <span id="timeline-now-badge" class="now-badge"></span>
+      </div>
+      {% endif %}
+
+      {% for grp in room_groups %}
+      <div class="timeline-room-row">
+        <div class="room-meta">
+          <div class="room-cinema-name">{{ grp.TenRap }}</div>
+          <div class="room-sub-label">
+            Phòng {{ grp.MaPhong }}, {{ grp.LoaiPhong }}{% if not active_day and grp.NgayNgan %}, {{ grp.NgayNgan }}{%
+            endif %}
+          </div>
+        </div>
+        {% set track_manage = can_manage_branch(grp.MaChiNhanh) %}
+        <div class="timeline-track{% if not track_manage %} is-readonly{% endif %}"{% if track_manage %} data-add-base="{{ url_for('add_showtime') }}"{% endif %} data-branch="{{ grp.MaChiNhanh }}"
+          data-room="{{ grp.MaPhong }}" data-day="{{ grp.NgayISO }}"
+          title="Bấm khoảng trống để thêm suất chiếu vào phòng {{ grp.MaPhong }}">
+          {% for row in grp["items"] %}
+          {% set dub_text = dub_label(row.LongTieng) %}
+          {% set time_range = row.GioBatDauText ~ '–' ~ row.GioKetThucText %}
+          {% set row_summary = row.TenPhim ~ ', ' ~ row.TenRap ~ ', Phòng ' ~ row.MaPhong ~ ' (' ~ row.LoaiPhong ~ '), '
+          ~ format_dmy(row.NgayChieu) ~ ', ' ~ time_range %}
+          {% if row.FillPct is not none %}
+          {% set ticket_text = row.SoVeDaBan ~ '/' ~ row.SoGhe ~ ' ghế, ' ~ row.FillPct ~ '%' %}
+          {% else %}
+          {% set ticket_text = row.SoVeDaBan ~ ' vé' %}
+          {% endif %}
+          <button type="button" class="showtime-block fmt-{{ row.DinhDangChieu|lower }}{% if row.Phase %} is-{{ row.Phase }}{% endif %}"
+            style="left: {{ row.LeftPct }}%; width: {{ row.WidthPct }}%;" data-ma="{{ row.MaSuatChieu }}"
+            data-film="{{ row.TenPhim }}" data-rap="{{ row.TenRap }}" data-phong="{{ row.MaPhong }}"
+            data-dinh-dang="{{ row.DinhDangChieu }}" data-gio="{{ time_range }}" data-ngon-ngu="{{ dub_text|lower }}"
+            data-sold="{{ row.SoVeDaBan }}" data-holding="{{ row.SoVeDangGiu }}"
+            data-edit-url="{{ url_for('edit_showtime', ma=row.MaSuatChieu, ngay=row.NgayChieu.isoformat()) }}"
+            data-delete-url="{{ url_for('delete_showtime', ma=row.MaSuatChieu) }}" data-summary="{{ row_summary }}"
+            data-can-manage="{{ '1' if can_manage_branch(row.MaChiNhanh) else '0' }}"
+            data-seat-url="{{ url_for('stats', trang='tim-ghe', suat=row.MaSuatChieu) }}"
+            aria-pressed="false"
+            aria-label="Suất {{ row.MaSuatChieu }}, {{ row.TenPhim }}, {{ grp.TenRap }} phòng {{ grp.MaPhong }}, định dạng {{ row.DinhDangChieu }}, {{ time_range }}, {{ ticket_text }} đã bán{% if row.Phase == 'past' %}, đã chiếu xong{% elif row.Phase == 'live' %}, đang chiếu{% endif %}">
+            <span class="st-film">{{ row.TenPhim }}</span>
+            <span class="st-time">{{ time_range }}</span>
+            <span class="st-tickets">{{ ticket_text }}</span>
+            {% if row.FillPct is not none %}
+            <span class="st-fill" aria-hidden="true"><span style="width: {{ row.FillPct }}%;"></span></span>
+            {% endif %}
+          </button>
+          {% endfor %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<aside id="showtime-detail-bar" class="showtime-detail-bar" aria-live="polite" hidden>
+  <div>
+    <div id="detail-code" class="detail-code"></div>
+    <h2 id="detail-film" class="detail-film"></h2>
+    <p id="detail-meta" class="detail-meta"></p>
+  </div>
+  <div class="detail-right">
+    <div class="detail-stat">
+      <span class="detail-stat-label">Đã bán</span>
+      <strong id="detail-sold" class="detail-stat-value">0 vé</strong>
+    </div>
+    <div id="detail-holding-wrap" class="detail-stat" hidden>
+      <span class="detail-stat-label">Đang giữ</span>
+      <strong id="detail-holding" class="detail-stat-value">0 vé</strong>
+    </div>
+    <div class="detail-actions">
+      <a id="detail-seat-link" class="btn-detail-edit" href="#">Xem sơ đồ ghế</a>
+      <a id="detail-edit-link" class="btn-detail-edit" href="#">Sửa suất</a>
+      <button type="button" id="detail-delete-btn" class="btn-detail-delete js-delete-showtime" data-ma=""
+        data-action="#" data-summary="">
+        Xóa suất
+      </button>
+    </div>
+  </div>
+</aside>
+{% else %}
+<section class="surface-panel" aria-label="Bảng danh sách suất chiếu">
+  <div class="table-meta-bar">
+    <strong class="table-count">Hiển thị {{ rows|length }} suất chiếu</strong>
+    <span class="table-sort-hint">Bấm tiêu đề cột để sắp xếp tăng hoặc giảm dần</span>
+  </div>
+
+  <div class="table-responsive">
+    <table id="schedule-table" class="schedule-table">
+      <thead>
+        <tr>
+          <th scope="col" data-sort-col="0" data-sort-type="text" aria-sort="none">
+            <button type="button" class="sort-btn">Mã suất <span class="sort-icon" aria-hidden="true"></span></button>
+          </th>
+          <th scope="col" data-sort-col="1" data-sort-type="text" aria-sort="none">
+            <button type="button" class="sort-btn">Phim <span class="sort-icon" aria-hidden="true"></span></button>
+          </th>
+          <th scope="col" data-sort-col="2" data-sort-type="text" aria-sort="ascending">
+            <button type="button" class="sort-btn">Rạp <span class="sort-icon" aria-hidden="true">↑</span></button>
+          </th>
+          <th scope="col" data-sort-col="3" data-sort-type="text" aria-sort="none">
+            <button type="button" class="sort-btn">Phòng <span class="sort-icon" aria-hidden="true"></span></button>
+          </th>
+          <th scope="col" data-sort-col="4" data-sort-type="text" aria-sort="ascending">
+            <button type="button" class="sort-btn">Ngày chiếu <span class="sort-icon"
+                aria-hidden="true">↑</span></button>
+          </th>
+          <th scope="col" data-sort-col="5" data-sort-type="text" aria-sort="ascending">
+            <button type="button" class="sort-btn">Giờ <span class="sort-icon" aria-hidden="true">↑</span></button>
+          </th>
+          <th scope="col" data-sort-col="6" data-sort-type="text" aria-sort="none">
+            <button type="button" class="sort-btn">Định dạng <span class="sort-icon" aria-hidden="true"></span></button>
+          </th>
+          <th scope="col" data-sort-col="7" data-sort-type="text" aria-sort="none">
+            <button type="button" class="sort-btn">Ngôn ngữ <span class="sort-icon" aria-hidden="true"></span></button>
+          </th>
+          <th scope="col" class="text-end" data-sort-col="8" data-sort-type="number" aria-sort="none">
+            <button type="button" class="sort-btn">Số vé <span class="sort-icon" aria-hidden="true"></span></button>
+          </th>
+          <th scope="col">Thao tác</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+        {% set dub_text = dub_label(row.LongTieng) %}
+        {% set time_range = row.GioBatDauText ~ '–' ~ row.GioKetThucText %}
+        {% set room_text = row.MaPhong ~ ', ' ~ row.LoaiPhong %}
+        {% set row_summary = row.TenPhim ~ ', ' ~ row.TenRap ~ ', Phòng ' ~ room_text ~ ', ' ~ format_dmy(row.NgayChieu)
+        ~ ', ' ~ time_range %}
+        <tr>
+          <th scope="row" class="code-cell" data-sort-value="{{ row.MaSuatChieu }}">{{ row.MaSuatChieu }}</th>
+          <td data-sort-value="{{ row.TenPhim }}"><strong>{{ row.TenPhim }}</strong></td>
+          <td data-sort-value="{{ row.TenRap }}">{{ row.TenRap }}</td>
+          <td data-sort-value="{{ room_text }}">{{ room_text }}</td>
+          <td data-sort-value="{{ row.NgayChieu.isoformat() }}">{{ format_dmy(row.NgayChieu) }}</td>
+          <td data-sort-value="{{ row.KhungGioChieu.strftime('%H:%M:%S') }}">{{ time_range }}</td>
+          <td data-sort-value="{{ row.DinhDangChieu }}">
+            <span class="format-chip fmt-{{ row.DinhDangChieu|lower }}">{{ row.DinhDangChieu }}</span>
+          </td>
+          <td data-sort-value="{{ dub_text }}">{{ dub_text }}</td>
+          <td class="text-end" data-sort-value="{{ row.SoVeDaBan }}">
+            <span class="ticket-count {% if row.SoVeDaBan == 0 %}is-zero{% endif %}">{{ format_int_vn(row.SoVeDaBan)
+              }}</span>
+          </td>
+          <td>
+            <div class="row-actions">
+              {% if can_manage_branch(row.MaChiNhanh) %}
+              <a class="btn-cgv-outline btn-sm-pad"
+                href="{{ url_for('edit_showtime', ma=row.MaSuatChieu, ngay=row.NgayChieu.isoformat()) }}">
+                Sửa<span class="visually-hidden"> suất {{ row.MaSuatChieu }}</span>
+              </a>
+              <button type="button" class="btn-cgv-danger-outline btn-sm-pad js-delete-showtime"
+                data-ma="{{ row.MaSuatChieu }}" data-action="{{ url_for('delete_showtime', ma=row.MaSuatChieu) }}"
+                data-summary="{{ row_summary }}">
+                Xóa<span class="visually-hidden"> suất {{ row.MaSuatChieu }}</span>
+              </button>
+              {% else %}
+              <a class="btn-cgv-outline btn-sm-pad" href="{{ url_for('stats', trang='tim-ghe', suat=row.MaSuatChieu) }}">
+                Xem ghế<span class="visually-hidden"> suất {{ row.MaSuatChieu }}</span>
+              </a>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+{% elif date_error and not showing_previous %}
+<div class="surface-panel empty-panel">
+  <h2>Khoảng ngày chưa hợp lệ</h2>
+  <p>Hãy điều chỉnh Từ ngày nhỏ hơn hoặc bằng Đến ngày theo định dạng dd/mm/yyyy rồi bấm Tìm.</p>
+  <a class="btn-cgv-outline" href="{{ url_for('index', xem=view_mode) }}">Đặt lại bộ lọc</a>
+</div>
+{% else %}
+<div class="surface-panel empty-panel">
+  <h2>Không có suất chiếu trong khung lọc này</h2>
+  <p>Hãy chọn ngày khác trên dải ngày{% if is_staff %}, đổi bộ lọc rạp/phim hoặc tạo suất chiếu mới cho phòng{% else %} hoặc đổi bộ lọc rạp/phim{% endif %}.</p>
+  <div class="d-flex flex-wrap justify-content-center gap-2">
+    {% if filters.phim or filters.chi_nhanh or filters.dinh_dang %}
+    <a class="btn-cgv-outline"
+      href="{{ url_for('index', tu_ngay=filters.tu_ngay, den_ngay=filters.den_ngay, xem=view_mode) }}">Xóa bộ lọc</a>
+    {% endif %}
+    {% if is_staff %}
+    <a class="btn-cgv-primary"
+      href="{{ url_for('add_showtime', ngay=active_day or today_iso) }}">Thêm suất
+      chiếu</a>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+
+{% set modal_filters = delete_filters or filters %}
+<div class="modal fade" id="confirm-delete" tabindex="-1" aria-labelledby="confirm-delete-title" aria-hidden="true"
+  data-auto-open="{{ 'true' if delete_error else 'false' }}">
+  <div class="modal-dialog modal-dialog-centered">
+    <form id="delete-showtime-form" method="post"
+      action="{{ url_for('delete_showtime', ma=delete_error.ma) if delete_error else '#' }}" class="modal-content">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="source" value="index">
+      <input type="hidden" id="delete-summary-input" name="summary"
+        value="{{ delete_error.summary if delete_error else '' }}">
+      <input type="hidden" name="phim" value="{{ modal_filters.phim }}">
+      <input type="hidden" name="chi_nhanh" value="{{ modal_filters.chi_nhanh }}">
+      <input type="hidden" name="dinh_dang" value="{{ modal_filters.dinh_dang }}">
+      <input type="hidden" name="tu_ngay" value="{{ modal_filters.tu_ngay }}">
+      <input type="hidden" name="den_ngay" value="{{ modal_filters.den_ngay }}">
+      <input type="hidden" name="xem" value="{{ view_mode }}">
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title fs-5 fw-bold" id="confirm-delete-title">
+            Xác nhận xóa suất chiếu <span id="delete-showtime-code">{{ delete_error.ma if delete_error else ''
+              }}</span>?
+          </h2>
+          <p class="modal-subtitle mb-0">Chỉ xóa được suất chưa diễn ra và chưa phát sinh vé.</p>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+      </div>
+      <div class="modal-body">
+        <div id="delete-showtime-summary" class="delete-summary" {% if not (delete_error and delete_error.summary)
+          %}hidden{% endif %}>
+          {{ delete_error.summary if delete_error else '' }}
+        </div>
+        <div id="delete-modal-error" class="flash-banner is-danger mt-3" role="alert" {% if not delete_error %}hidden{%
+          endif %}>
+          <span>{{ delete_error.message if delete_error else '' }}</span>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-cgv-outline" data-bs-dismiss="modal">Hủy</button>
+        <button type="submit" class="btn-cgv-primary">Xác nhận xóa</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Đăng nhập{% endblock %}
+{% block content %}
+<div class="login-shell">
+  <section class="login-intro">
+    <p class="login-kicker">Hệ thống rạp CGV, Nhóm 4</p>
+    <h1 class="login-headline">Đăng nhập để chọn ghế và đặt vé.</h1>
+    <p class="login-lead">Khách hàng giữ ghế và thanh toán trong vài phút. Nhân viên đăng nhập để quản lý suất chiếu của chi nhánh mình.</p>
+    <div class="login-hall" aria-hidden="true">
+      <span class="login-screen"></span>
+      {% for r in range(5) %}
+      <div class="login-hall-row">
+        {% for c in range(10) %}
+        {% set lit = (r == 2 and c in (3, 4, 5, 6)) %}
+        {% set sold = (r * 7 + c * 3) % 5 == 0 %}
+        <span class="login-seat{% if lit %} is-lit{% elif sold %} is-sold{% endif %}"{% if lit %} style="--k: {{ c - 3 }};"{% endif %}></span>
+        {% if c == 4 %}<span class="login-aisle"></span>{% endif %}
+        {% endfor %}
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="login-card" aria-labelledby="login-title">
+    <h2 id="login-title" class="login-title">Đăng nhập</h2>
+    <p class="login-sub">Dùng email hoặc số điện thoại đã đăng ký.</p>
+
+    {% if error %}
+    <div class="flash-banner is-danger login-error" role="alert"><span>{{ error }}</span></div>
+    {% endif %}
+
+    <form method="post" action="{{ url_for('login') }}" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="next" value="{{ next_url }}">
+
+      <div class="mb-3">
+        <label class="field-label" for="tai_khoan">Email hoặc số điện thoại</label>
+        <input id="tai_khoan" name="tai_khoan" class="form-control{% if error %} is-invalid{% endif %}"
+               value="{{ tai_khoan }}" autocomplete="username" autocapitalize="none" spellcheck="false"
+               required maxlength="100" {% if not tai_khoan %}autofocus{% endif %}
+               {% if error %}aria-invalid="true" aria-describedby="login-error-text"{% endif %}>
+      </div>
+
+      <div class="mb-4">
+        <label class="field-label" for="mat_khau">Mật khẩu</label>
+        <div class="password-field">
+          <input id="mat_khau" name="mat_khau" type="password" class="form-control{% if error %} is-invalid{% endif %}"
+                 autocomplete="current-password" required maxlength="255" {% if tai_khoan %}autofocus{% endif %}>
+          <button type="button" class="password-toggle" data-toggle-password="mat_khau" aria-controls="mat_khau"
+                  aria-pressed="false">Hiện</button>
+        </div>
+      </div>
+
+      <button type="submit" class="btn-cgv-primary w-100 login-submit">Đăng nhập</button>
+    </form>
+    {% if error %}<span id="login-error-text" class="visually-hidden">{{ error }}</span>{% endif %}
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  for (const btn of document.querySelectorAll("[data-toggle-password]")) {
+    const input = document.getElementById(btn.dataset.togglePassword);
+    btn.addEventListener("click", () => {
+      const show = input.type === "password";
+      input.type = show ? "text" : "password";
+      btn.textContent = show ? "Ẩn" : "Hiện";
+      btn.setAttribute("aria-pressed", show ? "true" : "false");
+      input.focus();
+    });
+  }
+</script>
+{% endblock %}

@@ -67,6 +67,32 @@ def execute(sql: str, params=()) -> None:
         conn.close()
 
 
+def execute_returning(sql: str, params=()) -> list[dict]:
+    """Chạy một lô lệnh ghi dữ liệu có SELECT kết quả ở cuối, rồi commit.
+
+    Đọc hết mọi result set trước khi commit, vì lỗi từ trigger có thể chỉ hiện ra khi
+    chuyển sang result set kế tiếp. Lỗi thì rollback toàn bộ và ném lên cho route xử lý.
+    """
+    conn = get_conn()
+    try:
+        cur = conn.cursor()
+        cur.execute(sql, params)
+        rows: list[dict] = []
+        while True:
+            if cur.description is not None:
+                cols = [c[0] for c in cur.description]
+                rows = [dict(zip(cols, row)) for row in cur.fetchall()]
+            if not cur.nextset():
+                break
+        conn.commit()
+        return rows
+    except pyodbc.Error:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
 # Lỗi pyodbc có dạng:
 # [42000] [Microsoft][ODBC Driver 18 for SQL Server][SQL Server]Suất chiếu: ... (52007) (SQLExecDirectW)
 _SQL_ERR = re.compile(r"\[SQL Server\](?P<msg>.*?)\s*\((?P<code>\d+)\)\s*\(SQL")
