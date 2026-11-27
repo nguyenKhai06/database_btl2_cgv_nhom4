@@ -102,33 +102,39 @@ Dữ liệu mẫu được nạp sau cùng, khi mọi ràng buộc và trigger �
 
 Mọi ràng buộc viết được bằng khai báo đều nằm trong lệnh \texttt{CREATE TABLE}: 25 khóa chính, 31 khóa ngoại, các ràng buộc UNIQUE, CHECK, DEFAULT, NOT NULL và 2 chỉ mục duy nhất có lọc. Các điểm đáng chú ý:
 
-\textbf{Thứ tự tạo bảng và khóa ngoại vòng.} Bảng cha được tạo trước bảng con. Riêng NHAN\_VIEN và CHI\_NHANH tham chiếu vòng lẫn nhau, nên CHI\_NHANH được tạo trước mà chưa có khóa ngoại tới NHAN\_VIEN; khóa ngoại \texttt{FK\_ChiNhanh\_NhanVien} được thêm bằng \texttt{ALTER TABLE} ở cuối tệp.
+\begin{itemize}
+    \item \textbf{Thứ tự tạo bảng và khóa ngoại vòng.} Bảng cha được tạo trước bảng con. Riêng NHAN\_VIEN và CHI\_NHANH tham chiếu vòng lẫn nhau, nên CHI\_NHANH được tạo trước mà chưa có khóa ngoại tới NHAN\_VIEN; khóa ngoại \texttt{FK\_ChiNhanh\_NhanVien} được thêm bằng \texttt{ALTER TABLE} ở cuối tệp.
 
-\textbf{RB2 bằng hai khóa ngoại ghép dùng chung cột.} Bảng VE dùng chung hai cột \texttt{MaChiNhanh}, \texttt{MaPhong} cho cả khóa ngoại tới SUAT\_CHIEU và khóa ngoại tới GHE, nên ghế của vé buộc phải nằm trong đúng phòng của suất chiếu. Để SUAT\_CHIEU làm đích của khóa ngoại ghép, bảng này có thêm ràng buộc duy nhất \texttt{UQ\_SuatChieu\_Phong} trên (\texttt{MaSuatChieu}, \texttt{MaChiNhanh}, \texttt{MaPhong}). Ý ``mỗi ghế chỉ một vé trong một suất'' do \texttt{UQ\_Ve\_GheSuat} đảm bảo.
+    \item \textbf{RB2 bằng hai khóa ngoại ghép dùng chung cột.} Bảng VE dùng chung hai cột \texttt{MaChiNhanh}, \texttt{MaPhong} cho cả khóa ngoại tới SUAT\_CHIEU và khóa ngoại tới GHE, nên ghế của vé buộc phải nằm trong đúng phòng của suất chiếu. Để SUAT\_CHIEU làm đích của khóa ngoại ghép, bảng này có thêm ràng buộc duy nhất \texttt{UQ\_SuatChieu\_Phong} trên (\texttt{MaSuatChieu}, \texttt{MaChiNhanh}, \texttt{MaPhong}). Ý ``mỗi ghế chỉ một vé trong một suất'' do \texttt{UQ\_Ve\_GheSuat} đảm bảo.
 
 \begin{lstlisting}
-CONSTRAINT FK_Ve_SuatChieu FOREIGN KEY (MaSuatChieu, MaChiNhanh, MaPhong)
-                           REFERENCES dbo.SUAT_CHIEU (MaSuatChieu, MaChiNhanh, MaPhong),
-CONSTRAINT FK_Ve_Ghe       FOREIGN KEY (MaChiNhanh, MaPhong, SoGhe)
-                           REFERENCES dbo.GHE (MaChiNhanh, MaPhong, SoGhe),
-CONSTRAINT UQ_Ve_GheSuat   UNIQUE (MaSuatChieu, MaChiNhanh, MaPhong, SoGhe)
+CONSTRAINT FK_Ve_SuatChieu
+    FOREIGN KEY (MaSuatChieu, MaChiNhanh, MaPhong)
+    REFERENCES dbo.SUAT_CHIEU (MaSuatChieu, MaChiNhanh, MaPhong),
+CONSTRAINT FK_Ve_Ghe
+    FOREIGN KEY (MaChiNhanh, MaPhong, SoGhe)
+    REFERENCES dbo.GHE (MaChiNhanh, MaPhong, SoGhe),
+CONSTRAINT UQ_Ve_GheSuat
+    UNIQUE (MaSuatChieu, MaChiNhanh, MaPhong, SoGhe)
 \end{lstlisting}
 
-\textbf{Ngày sinh hợp lệ.} Ba cột ngày, tháng, năm sinh được ghép thành chuỗi \texttt{yyyymmdd} rồi chuyển sang kiểu DATE bằng \texttt{TRY\_CONVERT}; ngày không có thật như 31/04 hay 29/02/2023 cho kết quả NULL và bị chặn. Khi thiếu năm, phép thử dùng năm nhuận 2000 để 29/02 vẫn hợp lệ.
+    \item \textbf{Ngày sinh hợp lệ.} Ba cột ngày, tháng, năm sinh được ghép thành chuỗi \texttt{yyyymmdd} rồi chuyển sang kiểu DATE bằng \texttt{TRY\_CONVERT}; ngày không có thật như 31/04 hay 29/02/2023 cho kết quả NULL và bị chặn. Khi thiếu năm, phép thử dùng năm nhuận 2000 để 29/02 vẫn hợp lệ.
 
 \begin{lstlisting}
 CONSTRAINT CK_NguoiDung_NgayHopLe CHECK (
     NgaySinh IS NULL OR ThangSinh IS NULL OR
-    TRY_CONVERT(DATE, CONCAT(COALESCE(NamSinh, 2000),
-                             RIGHT(CONCAT('0', ThangSinh), 2),
-                             RIGHT(CONCAT('0', NgaySinh), 2)), 112) IS NOT NULL)
+    TRY_CONVERT(DATE,
+        CONCAT(COALESCE(NamSinh, 2000),
+               RIGHT(CONCAT('0', ThangSinh), 2),
+               RIGHT(CONCAT('0', NgaySinh), 2)),
+        112) IS NOT NULL)
 \end{lstlisting}
 
-\textbf{Số điện thoại và CCCD chỉ gồm chữ số.} Dùng mẫu \texttt{LIKE REPLICATE('[0-9]', 12)} thay vì \texttt{NOT LIKE '\%[\textasciicircum0-9]\%'}: cột \texttt{CHAR(12)} tự đệm khoảng trắng ở cuối, mà phép LIKE bỏ qua khoảng trắng cuối, nên cách thứ hai sẽ để lọt CCCD chỉ có 5 chữ số.
+    \item \textbf{Số điện thoại và CCCD chỉ gồm chữ số.} Dùng mẫu \texttt{LIKE REPLICATE('[0-9]', 12)} thay vì \texttt{NOT LIKE '\%[\textasciicircum0-9]\%'}: cột \texttt{CHAR(12)} tự đệm khoảng trắng ở cuối, mà phép LIKE bỏ qua khoảng trắng cuối, nên cách thứ hai sẽ để lọt CCCD chỉ có 5 chữ số.
 
-\textbf{Khuyến mãi thuộc đúng một dạng (chuyên biệt hóa VOUCHER, THE\_QUA\_TANG).} Ràng buộc \texttt{CK\_KhuyenMai\_MotDang} bảo đảm mỗi khuyến mãi hoặc là voucher (có loại và giá trị, không có thông tin quà) hoặc là thẻ quà tặng (ngược lại).
+    \item \textbf{Khuyến mãi thuộc đúng một dạng (chuyên biệt hóa VOUCHER, THE\_QUA\_TANG).} Ràng buộc \texttt{CK\_KhuyenMai\_MotDang} bảo đảm mỗi khuyến mãi hoặc là voucher (có loại và giá trị, không có thông tin quà) hoặc là thẻ quà tặng (ngược lại).
 
-\textbf{Ràng buộc duy nhất có điều kiện bằng chỉ mục lọc.} UNIQUE thông thường của SQL Server coi hai giá trị NULL là trùng nhau, nên hai ràng buộc ``chỉ áp dụng khi \ldots'' được cài bằng chỉ mục duy nhất có lọc. Chỉ những dòng thỏa điều kiện \texttt{WHERE} mới nằm trong chỉ mục và bị kiểm tra trùng. Với \texttt{UX\_DonHang\_KhuyenMai}, đơn hết hạn rời khỏi chỉ mục, nên khuyến mãi của đơn hết hạn được trả lại cho khách dùng tiếp (RB7(c)).
+    \item \textbf{Ràng buộc duy nhất có điều kiện bằng chỉ mục lọc.} UNIQUE thông thường của SQL Server coi hai giá trị NULL là trùng nhau, nên hai ràng buộc ``chỉ áp dụng khi \ldots'' được cài bằng chỉ mục duy nhất có lọc. Chỉ những dòng thỏa điều kiện \texttt{WHERE} mới nằm trong chỉ mục và bị kiểm tra trùng. Với \texttt{UX\_DonHang\_KhuyenMai}, đơn hết hạn rời khỏi chỉ mục, nên khuyến mãi của đơn hết hạn được trả lại cho khách dùng tiếp (RB7(c)).
 
 \begin{lstlisting}
 CREATE UNIQUE NONCLUSTERED INDEX UX_ChiNhanh_QuanLy
@@ -140,7 +146,8 @@ CREATE UNIQUE NONCLUSTERED INDEX UX_DonHang_KhuyenMai
     WHERE MaKhuyenMai IS NOT NULL AND TrangThai <> 'HET_HAN';
 \end{lstlisting}
 
-SQL Server yêu cầu tùy chọn \texttt{QUOTED\_IDENTIFIER} và \texttt{ANSI\_NULLS} bật khi tạo chỉ mục lọc và khi thêm, sửa dữ liệu vào bảng có chỉ mục lọc. Vì các thủ tục và trigger ghi nhớ giá trị của hai tùy chọn này tại thời điểm tạo, \texttt{run\_all.sql} bật chúng ngay dòng đầu, trước mọi lệnh tạo đối tượng.
+    SQL Server yêu cầu tùy chọn \texttt{QUOTED\_IDENTIFIER} và \texttt{ANSI\_NULLS} bật khi tạo chỉ mục lọc và khi thêm, sửa dữ liệu vào bảng có chỉ mục lọc. Vì các thủ tục và trigger ghi nhớ giá trị của hai tùy chọn này tại thời điểm tạo, \texttt{run\_all.sql} bật chúng ngay dòng đầu, trước mọi lệnh tạo đối tượng.
+\end{itemize}
 
 \subsubsection{Đối chiếu cách hiện thực các ràng buộc ngữ nghĩa}
 
@@ -191,7 +198,13 @@ Toàn phần, rời nhau & Trigger chặn trùng nhân viên -- khách hàng, ch
 \captionof{table}{Đối chiếu cách hiện thực ràng buộc ngữ nghĩa}
 }
 
-Mọi trigger kiểm tra đều theo mẫu của bài giảng: xét cả tập dòng trong bảng \texttt{inserted} bằng phép kết, không gán một dòng vào biến (vì trigger của SQL Server chạy một lần cho cả câu lệnh, không phải cho từng dòng); khi phát hiện vi phạm thì \texttt{ROLLBACK} rồi \texttt{THROW} một mã lỗi riêng kèm thông báo nêu giá trị gây lỗi. Mỗi nhóm đối tượng dùng một dải mã lỗi riêng (51001--51008 cho đơn hàng và vé, 520xx--525xx cho suất chiếu và nhân sự, 530xx--533xx cho combo, khuyến mãi, đánh giá và ca trực) để ứng dụng biết lỗi thuộc ô nhập nào.
+Các trigger kiểm tra dùng chung một khuôn:
+\begin{itemize}
+    \item Xét cả tập dòng trong\texttt{inserted}/\texttt{deleted}, vì trigger chạy một lần cho cả câu lệnh.
+    \item Dùng \texttt{UPDATE(cột)} để bỏ qua sớm các câu lệnh không đụng tới cột liên quan.
+    \item Gặp vi phạm thì \texttt{ROLLBACK} rồi \texttt{THROW} mã lỗi riêng, thông báo nêu giá trị gây lỗi.
+    \item Mã lỗi chia theo dải: 51xxx cho đơn hàng và vé, 52xxx cho suất chiếu và nhân sự, 53xxx cho combo, khuyến mãi, đánh giá và ca trực.
+\end{itemize}
 
 \subsubsection{Câu lệnh tạo bảng}
 
