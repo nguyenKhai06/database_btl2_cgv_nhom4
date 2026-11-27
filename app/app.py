@@ -37,6 +37,7 @@ from booking import (
     upcoming_showtimes,
 )
 from db import CONN_STR, execute, parse_error, query
+from membership import membership_summary
 from showtimes import (
     FIELDS,
     VALID_FORMATS,
@@ -225,7 +226,7 @@ def template_helpers():
 # Giống cgv.vn: ai cũng xem được phim, rạp, suất chiếu; bấm vào một suất để đặt vé thì phải đăng nhập.
 PUBLIC_ENDPOINTS = {"login", "static", "health", "home", "film_detail", "cinemas", "cinema_detail"}
 STAFF_ENDPOINTS = {"index", "stats", "add_showtime", "edit_showtime", "delete_showtime", "room_schedule_api"}
-CUSTOMER_ENDPOINTS = {"order_detail", "my_tickets"}
+CUSTOMER_ENDPOINTS = {"order_detail", "my_tickets", "membership"}
 
 
 @app.before_request
@@ -1056,6 +1057,18 @@ def my_tickets():
         return render_template("my_tickets.html", orders=[], error=_public_error(error)), 503
     return render_template("my_tickets.html", orders=orders, order_status=ORDER_STATUS,
                            payment_methods=PAYMENT_METHODS, error=None)
+
+
+@app.get("/thanh-vien")
+def membership():
+    year = date.today().year
+    try:
+        member = membership_summary(current_user()["ma"], year)
+    except pyodbc.Error as error:
+        return render_template("membership.html", member=None, year=year, error=_public_error(error)), 503
+    if member is None:
+        abort(404)
+    return render_template("membership.html", member=member, year=year, error=None)
 
 
 @app.get("/health")

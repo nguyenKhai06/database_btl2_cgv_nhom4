@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Thành viên & Điểm thưởng{% endblock %}
+{% block content %}
+<div class="membership-shell">
+  <aside class="membership-sidebar" aria-label="Tài khoản thành viên">
+    <h2>TÀI KHOẢN CGV</h2>
+    <p class="membership-greeting">Xin chào, <strong>{{ current_user.ten }}</strong></p>
+    <nav class="membership-menu" aria-label="Các mục tài khoản">
+      <a href="#member-overview">Thông tin chung</a>
+      <a href="#member-card">Thẻ thành viên</a>
+      <a href="#member-points" class="is-active" aria-current="location">Điểm thưởng</a>
+      <a href="{{ url_for('my_tickets') }}">Lịch sử giao dịch</a>
+    </nav>
+  </aside>
+  <div class="membership-content">
+    <h1 class="membership-title">ĐIỂM THƯỞNG</h1>
+    {% if error %}
+    <div class="flash-banner is-danger" role="alert">{{ error }}</div>
+    {% elif member %}
+    <section id="member-overview" class="membership-section" aria-labelledby="member-overview-title">
+      <h2 id="member-overview-title">Tổng quát</h2>
+      <div class="membership-overview">
+        <dl class="membership-totals">
+          <div><dt>Tổng chi tiêu {{ year }}</dt><dd>{{ format_vnd(member.TongChiTieu) }}</dd></div>
+          <div><dt>Đơn đã thanh toán</dt><dd>{{ format_int_vn(member.SoDon) }} đơn</dd></div>
+          <div id="member-points"><dt>Điểm hiện tại</dt><dd class="membership-point-value">{% if member.MaThe %}{{ format_int_vn(member.Diem) }} <span>điểm</span>{% else %}<span>Chưa có thẻ</span>{% endif %}</dd></div>
+          <div><dt>Hạng năm {{ year }}</dt><dd>{{ member.TenHang }}</dd></div>
+        </dl>
+        <div class="membership-card-stage" id="member-card">
+          <div class="membership-card {% if member.Hang == 'VVIP' %}is-vvip{% elif member.Hang == 'VIP' %}is-vip{% endif %}">
+            <span class="membership-card-brand">CGV <small>NHÓM 4</small></span>
+            <span class="membership-card-tier">{{ member.TenHang if member.MaThe else 'THÀNH VIÊN' }}</span>
+            <strong class="membership-card-name">{{ current_user.ten }}</strong>
+            <span class="membership-card-code">{{ member.MaThe or 'Chưa có thẻ thành viên' }}</span>
+          </div>
+          {% if member.MaThe %}<p>Thành viên từ {{ member.NgayDangKy.strftime('%d/%m/%Y') }}</p>{% endif %}
+        </div>
+      </div>
+      <p class="membership-note">Điểm hiện tại là số điểm được ghi nhận trên thẻ của bạn. Ứng dụng hiện chưa hỗ trợ quy đổi điểm khi thanh toán.</p>
+    </section>
+
+    <section class="membership-section" aria-labelledby="member-rank-title">
+      <h2 id="member-rank-title">Hạng thành viên</h2>
+      {% if member.Hang == 'VVIP' %}
+      <div class="membership-rank-message"><span class="membership-rank-badge">VVIP</span><div><strong>Bạn đã đạt hạng VVIP năm {{ year }}</strong><p>Cảm ơn bạn đã đồng hành cùng những trải nghiệm điện ảnh.</p></div></div>
+      {% elif member.MucTieu %}
+      {% set target = member.MucTieu %}
+      <p class="membership-rank-intro">Hành trình đến <strong>{{ target.hang }}</strong>: đạt cả {{ format_vnd(target.chi_tieu) }} chi tiêu và {{ target.so_don }} đơn đã thanh toán trong năm {{ year }}.</p>
+      <div class="membership-progress-grid">
+        <div><label for="member-spend-progress">Chi tiêu <strong>{{ format_vnd(member.TongChiTieu) }} / {{ format_vnd(target.chi_tieu) }}</strong></label><progress id="member-spend-progress" max="100" value="{{ target.tien_phan_tram }}"></progress><p>Còn {{ format_vnd(target.tien_con_thieu) }} để đạt mốc chi tiêu.</p></div>
+        <div><label for="member-orders-progress">Đơn hàng <strong>{{ member.SoDon }} / {{ target.so_don }} đơn</strong></label><progress id="member-orders-progress" max="100" value="{{ target.don_phan_tram }}"></progress><p>Còn {{ target.don_con_thieu }} đơn để đạt mốc số đơn.</p></div>
+      </div>
+      {% else %}<p>Chưa xác định được hạng thành viên của bạn.</p>{% endif %}
+      <p class="membership-note">Hạng được xét theo chi tiêu và số đơn đã thanh toán trong năm, độc lập với số điểm trên thẻ.</p>
+    </section>
+
+    <section class="membership-section membership-account-details" aria-labelledby="member-details-title">
+      <h2 id="member-details-title">Thông tin tài khoản</h2>
+      <dl><div><dt>Email</dt><dd>{{ member.Email }}</dd></div><div><dt>Số điện thoại</dt><dd>{{ member.SDT }}</dd></div></dl>
+      <a class="btn-cgv-primary" href="{{ url_for('home') }}">Khám phá phim đang chiếu</a>
+    </section>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

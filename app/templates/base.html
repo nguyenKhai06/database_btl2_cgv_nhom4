@@ -15,6 +15,7 @@
 {% set is_film_nav = request.endpoint in ('home', 'film_detail') %}
 {% set is_cinema_nav = request.endpoint in ('cinemas', 'cinema_detail') %}
 {% set is_ticket_nav = request.endpoint in ('my_tickets', 'order_detail') %}
+{% set is_member_nav = request.endpoint == 'membership' %}
 
 <header class="site-header">
   <div class="header-inner">
@@ -63,6 +64,9 @@
       <a class="header-tab {% if is_ticket_nav %}is-active{% endif %}"
          href="{{ url_for('my_tickets') }}"
          {% if is_ticket_nav %}aria-current="page"{% endif %}>Vé của tôi</a>
+      <a class="header-tab {% if is_member_nav %}is-active{% endif %}"
+         href="{{ url_for('membership') }}"
+         {% if is_member_nav %}aria-current="page"{% endif %}>Thành viên</a>
       {% endif %}
       {% endif %}
     </nav>
