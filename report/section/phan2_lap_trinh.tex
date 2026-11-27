@@ -146,7 +146,162 @@ Bước 14 cho thấy rõ quy tắc chốt hóa đơn: cùng một lần tăng g
 % =====================================================================
 \subsection{Câu 2.3: Thủ tục truy vấn}
 
-\canbosung{Trình bày sp\_TraCuuSuatChieu (2 bảng trở lên, WHERE, ORDER BY) và sp\_ThongKeDoanhThuPhim (hàm tổng hợp, GROUP BY, HAVING, WHERE, ORDER BY): tham số, câu truy vấn, lý do tính doanh thu bằng tổng GiaVe, ví dụ minh họa.}
+Hai thủ tục chỉ chứa câu truy vấn; các tham số chỉ xuất hiện trong mệnh đề \texttt{WHERE} hoặc \texttt{HAVING}. Thủ tục (a) truy vấn trực tiếp bảng SUAT\_CHIEU của câu 2.1 và là danh sách chính của màn hình 3.2; thủ tục (b) cũng dùng SUAT\_CHIEU và là nguồn của màn hình thống kê 3.3. Cả hai mở đầu bằng \texttt{SET NOCOUNT ON} để thư viện \texttt{pyodbc} của ứng dụng nhận đúng tập kết quả thay vì thông báo đếm dòng.
+
+\subsubsection{(a) \texttt{sp\_TraCuuSuatChieu}: tra cứu suất chiếu}
+
+\textbf{Mục đích.} Liệt kê các suất chiếu trong một khoảng ngày, có thể lọc thêm theo phim, chi nhánh, định dạng; dùng cho danh sách suất chiếu ở màn hình 3.2, từ đó người dùng chọn suất để sửa hoặc xóa.
+
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+{\small
+\begin{tabularx}{\textwidth}{|L{2.8cm}|L{2.6cm}|Y|}
+\hline
+\textbf{Tham số} & \textbf{Kiểu} & \textbf{Ý nghĩa} \\
+\hline
+@MaPhim & VARCHAR(10) & Lọc theo phim; mặc định NULL là không lọc \\
+\hline
+@MaChiNhanh & VARCHAR(10) & Lọc theo chi nhánh; mặc định NULL là không lọc \\
+\hline
+@DinhDang & VARCHAR(4) & Lọc theo định dạng chiếu 2D, 3D, IMAX; mặc định NULL là không lọc \\
+\hline
+@TuNgay, @DenNgay & DATE & Khoảng ngày chiếu (bắt buộc); ứng dụng kiểm \texttt{@TuNgay <= @DenNgay} trước khi gọi \\
+\hline
+\end{tabularx}
+}
+\captionof{table}{Tham số của sp\_TraCuuSuatChieu}
+\end{center}
+
+\textbf{Câu truy vấn.} Kết bốn bảng SUAT\_CHIEU, BO\_PHIM (tên phim), CHI\_NHANH (tên rạp), PHONG\_CHIEU (loại phòng) với view \texttt{v\_SuatChieuThoiGian} để lấy giờ kết thúc, đúng quy ước thời điểm bắt đầu và kết thúc suất chỉ lấy từ view này (Mục \ref{sec:helpers}). Mỗi điều kiện lọc tùy chọn có dạng \texttt{(@MaPhim IS NULL OR sc.MaPhim = @MaPhim)}: tham số rỗng thì vế trái đúng và điều kiện không lọc gì. Kết quả sắp theo ngày chiếu, giờ chiếu, rồi tên rạp và phòng.
+
+Cột \texttt{SoVeDaBan} đếm số vé thuộc đơn \emph{đã thanh toán} của từng suất, tính trong một bảng dẫn xuất gom nhóm theo \texttt{MaSuatChieu} rồi \texttt{LEFT JOIN} vào danh sách suất; suất chưa bán vé nào vẫn hiện với giá trị 0. Vé đang giữ chỗ của đơn chờ thanh toán không được tính là đã bán, đúng định nghĩa trạng thái ghế ở RB8. Nhờ cột này, người quản lý thấy ngay suất nào đã có vé (chỉ được sửa thông tin lồng tiếng, không được xóa, Mục \ref{sec:suaxoa}).
+
+\subsubsection{(b) \texttt{sp\_ThongKeDoanhThuPhim}: doanh thu vé theo phim}
+
+\textbf{Mục đích.} Thống kê doanh thu bán vé của từng phim trong một khoảng ngày chiếu, ở một chi nhánh hoặc toàn hệ thống, và chỉ giữ các phim bán được từ một số vé trở lên; dùng cho màn hình 3.3.
+
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+{\small
+\begin{tabularx}{\textwidth}{|L{2.8cm}|L{2.6cm}|Y|}
+\hline
+\textbf{Tham số} & \textbf{Kiểu} & \textbf{Ý nghĩa} \\
+\hline
+@TuNgay, @DenNgay & DATE & Khoảng ngày chiếu của suất (trong \texttt{WHERE}) \\
+\hline
+@MaChiNhanh & VARCHAR(10) & Chi nhánh; NULL là mọi chi nhánh (trong \texttt{WHERE}) \\
+\hline
+@SoVeToiThieu & INT & Ngưỡng số vé tối thiểu của một phim (trong \texttt{HAVING}); NULL coi như 0 \\
+\hline
+\end{tabularx}
+}
+\captionof{table}{Tham số của sp\_ThongKeDoanhThuPhim}
+\end{center}
+
+\begin{itemize}
+    \item \textbf{FROM, WHERE:} kết VE, DON\_HANG, SUAT\_CHIEU, BO\_PHIM; chỉ lấy vé của đơn DA\_THANH\_TOAN (vé giữ chỗ chưa phải doanh thu), suất có ngày chiếu trong khoảng, và đúng chi nhánh nếu có.
+    \item \textbf{GROUP BY} \texttt{MaPhim, TenPhim} với ba hàm tổng hợp: \texttt{COUNT(DISTINCT MaSuatChieu)} là số suất của phim có vé bán ra, \texttt{COUNT(*)} là số vé, \texttt{SUM(GiaVe)} là doanh thu.
+    \item \textbf{HAVING} \texttt{COUNT(*) >= @SoVeToiThieu} loại các phim bán quá ít vé; điều kiện này đặt trên nhóm nên không thể viết trong \texttt{WHERE}.
+    \item \textbf{ORDER BY} doanh thu giảm dần, cùng doanh thu thì theo mã phim.
+\end{itemize}
+
+\textbf{Vì sao doanh thu là tổng \texttt{GiaVe} chứ không phải tổng \texttt{TongTien}.} \texttt{DON\_HANG.TongTien} gồm cả tiền combo và trừ khuyến mãi tính trên cả đơn (câu 2.2.2), nên không tách được phần nào thuộc về phim. \texttt{GiaVe} là giá niêm yết của từng vé (bảo đảm bởi RB5), gắn với đúng một suất và một phim, nên cộng \texttt{GiaVe} cho đúng doanh thu bán vé theo phim. Tổng được cộng ở kiểu \texttt{BIGINT} (\texttt{SUM(CONVERT(BIGINT, v.GiaVe))}) vì \texttt{GiaVe} là \texttt{INT}, cộng nhiều vé có thể vượt giới hạn khoảng 2,1 tỉ của \texttt{INT}.
+
+\subsubsection{Mã nguồn}
+
+\lstinputlisting{code/sp_cau_2_3.sql}
+
+\subsubsection{Minh họa}
+
+Các kết quả dưới đây chạy trên dữ liệu mẫu, với khoảng ngày từ 01/01/2026 tới 20/11/2026 để chỉ gồm các suất đã chiếu (số liệu không phụ thuộc ngày chạy). Câu lệnh tương tự có trong \texttt{99\_demo.sql}.
+
+\textbf{(a) Lọc theo chi nhánh CN01} (CGV Vincom Center Đồng Khởi):
+
+\begin{lstlisting}
+EXEC dbo.sp_TraCuuSuatChieu @MaChiNhanh = 'CN01',
+                             @TuNgay = '2026-01-01', @DenNgay = '2026-11-20';
+\end{lstlisting}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.2}
+{\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{tabular}{|l|l|c|c|c|c|c|c|c|}
+\hline
+\textbf{Suất} & \textbf{Phim} & \textbf{Chi nhánh} & \textbf{Phòng} & \textbf{Ngày} & \textbf{Giờ} & \textbf{Kết thúc} & \textbf{Định dạng} & \textbf{Đã bán} \\
+\hline
+SC0001 & Mai & CN01 & P01 & 10/01/2026 & 19:00 & 21:11 & 2D & 4 \\
+\hline
+SC0004 & Lật Mặt 7 & CN01 & P02 & 18/04/2026 & 19:00 & 21:18 & 2D & 5 \\
+\hline
+SC0008 & Oppenheimer & CN01 & P01 & 22/08/2026 & 20:00 & 23:00 & 2D & 7 \\
+\hline
+\end{tabular}
+}
+\captionof{table}{sp\_TraCuuSuatChieu lọc theo chi nhánh CN01}
+\end{center}
+
+\textbf{(a) Lọc theo phim PH003} (Dune: Hành Tinh Cát -- Phần Hai), cùng khoảng ngày: hai suất ở CN03 (CGV Vincom Landmark 81, phòng IMAX) và CN02 (CGV Crescent Mall), sắp theo ngày.
+
+\begin{lstlisting}
+EXEC dbo.sp_TraCuuSuatChieu @MaPhim = 'PH003',
+                             @TuNgay = '2026-01-01', @DenNgay = '2026-11-20';
+\end{lstlisting}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.2}
+{\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{tabular}{|l|c|c|c|c|c|c|c|c|}
+\hline
+\textbf{Suất} & \textbf{Chi nhánh} & \textbf{Phòng} & \textbf{Loại phòng} & \textbf{Ngày} & \textbf{Giờ} & \textbf{Kết thúc} & \textbf{Lồng tiếng} & \textbf{Đã bán} \\
+\hline
+SC0003 & CN03 & P01 & IMAX & 07/03/2026 & 18:30 & 21:16 & N & 6 \\
+\hline
+SC0009 & CN02 & P02 & 2D & 12/09/2026 & 19:00 & 21:46 & Y & 6 \\
+\hline
+\end{tabular}
+}
+\captionof{table}{sp\_TraCuuSuatChieu lọc theo phim PH003}
+\end{center}
+
+\textbf{(b) Toàn hệ thống, ngưỡng 1 vé và ngưỡng 6 vé.} Với ngưỡng 1 mọi phim có vé bán ra đều hiện; với ngưỡng 6, mệnh đề \texttt{HAVING} loại ba phim bán ít hơn 6 vé (cột cuối ghi ``--'').
+
+\begin{lstlisting}
+EXEC dbo.sp_ThongKeDoanhThuPhim @TuNgay = '2026-01-01', @DenNgay = '2026-11-20',
+                                @MaChiNhanh = NULL, @SoVeToiThieu = 1;
+-- chạy lại với @SoVeToiThieu = 6
+\end{lstlisting}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.2}
+{\small
+\begin{tabular}{|l|l|r|r|r|c|}
+\hline
+\textbf{Mã phim} & \textbf{Tên phim} & \textbf{Số suất} & \textbf{Số vé} & \textbf{Doanh thu (đồng)} & \textbf{Ngưỡng 6} \\
+\hline
+PH005 & Avatar: Dòng Chảy Của Nước & 2 & 12 & 1.625.000 & còn \\
+\hline
+PH003 & Dune: Hành Tinh Cát -- Phần Hai & 2 & 12 & 1.500.000 & còn \\
+\hline
+PH007 & Oppenheimer & 2 & 13 & 1.225.000 & còn \\
+\hline
+PH001 & Mai & 2 & 8 & 800.000 & còn \\
+\hline
+PH002 & Lật Mặt 7: Một Điều Ước & 1 & 5 & 485.000 & -- \\
+\hline
+PH004 & Những Mảnh Ghép Cảm Xúc 2 & 1 & 2 & 290.000 & -- \\
+\hline
+PH006 & Đào, Phở và Piano & 1 & 2 & 150.000 & -- \\
+\hline
+\end{tabular}
+}
+\captionof{table}{sp\_ThongKeDoanhThuPhim từ 01/01/2026 tới 20/11/2026}
+\end{center}
+
+Bảng cũng cho thấy vì sao thứ tự theo doanh thu khác thứ tự theo số vé: Oppenheimer bán nhiều vé nhất (13 vé) nhưng xếp thứ ba, vì vé IMAX và 3D của Avatar và Dune có giá cao hơn vé 2D. Lọc thêm \texttt{@MaChiNhanh = 'CN03'} (chi nhánh có phòng IMAX) chỉ còn PH003 (6 vé, 960.000 đồng) và PH005 (6 vé, 935.000 đồng).
+
+\subsubsection{Kiểm thử}
+
+Tệp \texttt{tests/test\_cau\_2\_3.sql} tự chèn một chi nhánh, hai phim, ba suất và ba đơn riêng (mã dạng \texttt{*9xx}, không trùng dữ liệu mẫu), gọi hai thủ tục với 7 trường hợp rồi \texttt{ROLLBACK}: không lọc, lọc thêm phim, lọc định dạng không có suất nào, khoảng ngày đảo ngược (0 dòng, ứng dụng phải chặn trước), thống kê với ngưỡng 1 và ngưỡng 2 vé (\texttt{HAVING}), và khoảng ngày chỉ chứa suất có đơn chưa thanh toán (0 dòng). Mỗi trường hợp in kết quả mong đợi ngay trên kết quả thật; cả 7 trường hợp đều khớp.
 
 % =====================================================================
 \subsection{Câu 2.4: Hàm}
