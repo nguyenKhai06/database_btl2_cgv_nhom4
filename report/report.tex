@@ -1,0 +1,166 @@
+\documentclass[oneside]{hcmut-report}
+% Biên dịch bằng pdfLaTeX (không cần shell-escape). Code SQL dùng gói listings có sẵn, nhẹ hơn minted.
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{amsmath}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{gensymb,textcomp}
+\usepackage{array,multirow,longtable}
+\usepackage{enumitem}
+\setlistdepth{6}
+\usepackage{caption,float}
+\usepackage[export]{adjustbox}
+\usepackage{listings}
+
+% Ký tự đặc biệt trong chú thích của mã SQL (pdfLaTeX + T5 chưa có sẵn)
+\DeclareUnicodeCharacter{2500}{-}
+\DeclareUnicodeCharacter{25BA}{>}
+\DeclareUnicodeCharacter{2514}{+}
+\DeclareUnicodeCharacter{2265}{\ensuremath{\geq}}
+\DeclareUnicodeCharacter{2192}{\ensuremath{\rightarrow}}
+\DeclareUnicodeCharacter{2194}{\ensuremath{\leftrightarrow}}
+\DeclareUnicodeCharacter{2212}{\ensuremath{-}}
+\DeclareUnicodeCharacter{00D7}{\ensuremath{\times}}
+\DeclareUnicodeCharacter{00B7}{\ensuremath{\cdot}}
+\DeclareUnicodeCharacter{222A}{\ensuremath{\cup}}
+\DeclareUnicodeCharacter{2013}{--}
+
+
+
+% ---------- Kiểu hiển thị code SQL (listings) ----------
+\definecolor{codebg}{RGB}{248,248,248}
+\definecolor{codecomment}{RGB}{0,128,0}
+\definecolor{codekeyword}{RGB}{150,0,170}
+\definecolor{codestring}{RGB}{180,60,60}
+\lstdefinelanguage{TSQL}[]{SQL}{
+  morekeywords={TRIGGER,PROCEDURE,FUNCTION,RETURNS,RETURN,BEGIN,END,TRY,CATCH,THROW,TRAN,
+    ROLLBACK,COMMIT,DECLARE,SET,IF,ELSE,WHILE,GO,EXEC,OUTPUT,INSERTED,DELETED,AFTER,
+    NVARCHAR,VARCHAR,DATETIME2,TINYINT,SMALLINT,BIT,IIF,ISNULL,CONCAT,CONCAT_WS,COALESCE,
+    TRY_CONVERT,TRY_CAST,DATEADD,DATEDIFF,SYSDATETIME,CROSS,APPLY,TOP,NOCOUNT,XACT_ABORT,
+    NONCLUSTERED,REPLICATE,ALTER,USE,CONSTRAINT,REFERENCES,OR,EXISTS,UNION,CURSOR,FETCH,
+    NEXT,OPEN,CLOSE,DEALLOCATE,LOCAL,FAST_FORWARD,QUOTED_IDENTIFIER,ANSI_NULLS,ON,OFF},
+  sensitive=false,
+  morecomment=[l]{--},
+  morecomment=[s]{/*}{*/},
+  morestring=[b]'
+}
+\lstset{
+  language=TSQL,
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{codekeyword}\bfseries,
+  commentstyle=\color{codecomment},
+  stringstyle=\color{codestring},
+  backgroundcolor=\color{codebg},
+  frame=lines,
+  numbers=left, numberstyle=\tiny\color{gray}, numbersep=4pt,
+  breaklines=true, breakatwhitespace=false, columns=fullflexible, keepspaces=true,
+  showstringspaces=false, tabsize=2, upquote=true,
+  xleftmargin=1.2em, framexleftmargin=1.2em,
+  extendedchars=true,
+  literate=
+  {À}{{\`A}}1 {Á}{{\'A}}1 {Â}{{\^A}}1 {Ã}{{\~A}}1 {È}{{\`E}}1 {É}{{\'E}}1 {Ê}{{\^E}}1 {Ì}{{\`I}}1 
+  {Í}{{\'I}}1 {Ò}{{\`O}}1 {Ó}{{\'O}}1 {Ô}{{\^O}}1 {Õ}{{\~O}}1 {Ù}{{\`U}}1 {Ú}{{\'U}}1 {Ý}{{\'Y}}1 
+  {à}{{\`a}}1 {á}{{\'a}}1 {â}{{\^a}}1 {ã}{{\~a}}1 {è}{{\`e}}1 {é}{{\'e}}1 {ê}{{\^e}}1 
+  {ì}{{\`\i}}1 {í}{{\'\i}}1 {ò}{{\`o}}1 {ó}{{\'o}}1 {ô}{{\^o}}1 {õ}{{\~o}}1 {ù}{{\`u}}1 
+  {ú}{{\'u}}1 {ý}{{\'y}}1 {Ă}{{\u A}}1 {ă}{{\u a}}1 {Đ}{{\DJ}}1 {đ}{{\dj}}1 {Ĩ}{{\~I}}1 
+  {ĩ}{{\~\i}}1 {Ũ}{{\~U}}1 {ũ}{{\~u}}1 {Ơ}{{\OHORN}}1 {ơ}{{\ohorn}}1 {Ư}{{\UHORN}}1 
+  {ư}{{\uhorn}}1 {Ạ}{{\d A}}1 {ạ}{{\d a}}1 {Ả}{{\h A}}1 {ả}{{\h a}}1 {Ấ}{{\'\ACIRCUMFLEX}}1 
+  {ấ}{{\'\acircumflex}}1 {Ầ}{{\`\ACIRCUMFLEX}}1 {ầ}{{\`\acircumflex}}1 {Ẩ}{{\h\ACIRCUMFLEX}}1 
+  {ẩ}{{\h\acircumflex}}1 {Ẫ}{{\~\ACIRCUMFLEX}}1 {ẫ}{{\~\acircumflex}}1 {Ậ}{{\d\ACIRCUMFLEX}}1 
+  {ậ}{{\d\acircumflex}}1 {Ắ}{{\'\ABREVE}}1 {ắ}{{\'\abreve}}1 {Ằ}{{\`\ABREVE}}1 {ằ}{{\`\abreve}}1 
+  {Ẳ}{{\h\ABREVE}}1 {ẳ}{{\h\abreve}}1 {Ẵ}{{\~\ABREVE}}1 {ẵ}{{\~\abreve}}1 {Ặ}{{\d\ABREVE}}1 
+  {ặ}{{\d\abreve}}1 {Ẹ}{{\d E}}1 {ẹ}{{\d e}}1 {Ẻ}{{\h E}}1 {ẻ}{{\h e}}1 {Ẽ}{{\~ E}}1 {ẽ}{{\~ e}}1 
+  {Ế}{{\'\ECIRCUMFLEX}}1 {ế}{{\'\ecircumflex}}1 {Ề}{{\`\ECIRCUMFLEX}}1 {ề}{{\`\ecircumflex}}1 
+  {Ể}{{\h\ECIRCUMFLEX}}1 {ể}{{\h\ecircumflex}}1 {Ễ}{{\~\ECIRCUMFLEX}}1 {ễ}{{\~\ecircumflex}}1 
+  {Ệ}{{\d\ECIRCUMFLEX}}1 {ệ}{{\d\ecircumflex}}1 {Ỉ}{{\h I}}1 {ỉ}{{\h i}}1 {Ị}{{\d I}}1 
+  {ị}{{\d i}}1 {Ọ}{{\d O}}1 {ọ}{{\d o}}1 {Ỏ}{{\h O}}1 {ỏ}{{\h o}}1 {Ố}{{\'\OCIRCUMFLEX}}1 
+  {ố}{{\'\ocircumflex}}1 {Ồ}{{\`\OCIRCUMFLEX}}1 {ồ}{{\`\ocircumflex}}1 {Ổ}{{\h\OCIRCUMFLEX}}1 
+  {ổ}{{\h\ocircumflex}}1 {Ỗ}{{\~\OCIRCUMFLEX}}1 {ỗ}{{\~\ocircumflex}}1 {Ộ}{{\d\OCIRCUMFLEX}}1 
+  {ộ}{{\d\ocircumflex}}1 {Ớ}{{\'\OHORN}}1 {ớ}{{\'\ohorn}}1 {Ờ}{{\`\OHORN}}1 {ờ}{{\`\ohorn}}1 
+  {Ở}{{\h\OHORN}}1 {ở}{{\h\ohorn}}1 {Ỡ}{{\~\OHORN}}1 {ỡ}{{\~\ohorn}}1 {Ợ}{{\d\OHORN}}1 
+  {ợ}{{\d\ohorn}}1 {Ụ}{{\d U}}1 {ụ}{{\d u}}1 {Ủ}{{\h U}}1 {ủ}{{\h u}}1 {Ứ}{{\'\UHORN}}1 
+  {ứ}{{\'\uhorn}}1 {Ừ}{{\`\UHORN}}1 {ừ}{{\`\uhorn}}1 {Ử}{{\h\UHORN}}1 {ử}{{\h\uhorn}}1 
+  {Ữ}{{\~\UHORN}}1 {ữ}{{\~\uhorn}}1 {Ự}{{\d\UHORN}}1 {ự}{{\d\uhorn}}1 {Ỳ}{{\`Y}}1 {ỳ}{{\`y}}1 
+  {Ỵ}{{\d Y}}1 {ỵ}{{\d y}}1 {Ỷ}{{\h Y}}1 {ỷ}{{\h y}}1 {Ỹ}{{\~Y}}1 {ỹ}{{\~y}}1 
+  {·}{{\ensuremath{\cdot}}}1 {×}{{\ensuremath{\times}}}1 {–}{{--}}1 
+  {→}{{\ensuremath{\rightarrow}}}1 {↔}{{\ensuremath{\leftrightarrow}}}1 {−}{{-}}1 
+  {∪}{{\ensuremath{\cup}}}1 {≥}{{\ensuremath{\geq}}}1 {─}{{-}}1 {└}{{+}}1 {►}{{>}}1 
+  {⇒}{{\ensuremath{\Rightarrow}}}1 
+}
+% Kiểu cho kết quả chạy (không tô màu, không đánh số)
+\lstdefinestyle{ketqua}{language={},numbers=none,keywordstyle={},stringstyle={},commentstyle={},backgroundcolor=\color{gray!10}}
+
+% Cho phép xuống dòng sau dấu _ trong tên bảng, cột, trigger dài (ô bảng hẹp)
+\AtBeginDocument{\let\oldunderscore\_\renewcommand{\_}{\oldunderscore\allowbreak}}
+
+% Chỗ còn cần bổ sung nội dung: in chữ đỏ để dễ tìm, xóa khi đã có nội dung
+\newcommand{\canbosung}[1]{\par\noindent\textcolor{red}{\textbf{[Cần bổ sung]} #1}\par}
+% Kiểu cột tự xuống dòng, canh trái
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+% Configurations
+\coursename{HỆ CƠ SỞ DỮ LIỆU \\ \large{(CO2014)}}
+\reporttype{BÀI TẬP LỚN 2}
+\reporttime{tháng 11 năm 2026}
+\title{\textcolor{blue}{\textbf{Hệ thống đặt vé xem phim trực tuyến}}}
+\instructor{
+Dương Huỳnh Anh Đức
+}
+\class{
+4
+}
+
+\stuname{%
+1 & Bùi Quang Nhân & 2412399 & L03 &100\%\\
+2 & Nguyễn Đình Nguyên & 2412347 & L03 & 100\%\\
+3 & Bùi Trịnh Nguyên Khải & 2411551 & L03 & 100\%\\
+4 & Ngô Diệu Vy & 2414045 & L03 &100\%\\
+}
+
+\begin{document}
+\pagenumbering{gobble}
+\coverpage
+
+% =================================
+% Mục lục
+% =================================
+\newpage
+\begingroup
+\pagestyle{tocstyle}
+\makeatletter
+\let\ps@plain\ps@tocstyle
+\makeatother
+\setcounter{page}{1}
+\pagenumbering{roman}
+\tableofcontents
+\clearpage
+\endgroup
+
+% ==================
+%  Bắt đầu nội dung
+% ==================
+\clearpage
+\pagestyle{fancy}
+\pagenumbering{arabic}
+
+\section{Phân công công việc}
+\input{section/phan_cong}
+
+\section{Các thay đổi so với BTL1}
+\input{section/thay_doi_btl1}
+
+\section{Hiện thực cơ sở dữ liệu}
+\input{section/phan1_csdl}
+
+\section{Thủ tục, trigger và hàm}
+\input{section/phan2_lap_trinh}
+
+\section{Hiện thực ứng dụng}
+\input{section/phan3_ung_dung}
+
+\section{Kết luận}
+\input{section/ket_luan}
+
+\end{document}

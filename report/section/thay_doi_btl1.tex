@@ -1,0 +1,228 @@
+Trong quá trình báo cáo BTL1 và hiện thực trên SQL Server, nhóm điều chỉnh thiết kế ở các điểm được trình bày trong chương này. Các điều chỉnh gồm hai nhóm: (i) thay đổi về thiết kế và nghiệp vụ, phần lớn xuất phát từ góp ý của giảng viên và từ yêu cầu của BTL2; (ii) điều chỉnh để hiện thực được trên SQL Server. Sau điều chỉnh, E-ERD gồm \textbf{17 kiểu thực thể} và \textbf{19 mối liên kết} (18 nhị phân, 1 đệ quy); lược đồ quan hệ vẫn gồm \textbf{25 bảng} và vẫn có \textbf{14 ràng buộc ngữ nghĩa} (RB1--RB14), trong đó RB12 được viết lại, RB5, RB8 và RB14 được bổ sung.
+
+% =====================================================================
+\subsection{Tổng hợp các thay đổi}
+
+{\small
+\renewcommand{\arraystretch}{1.25}
+\begin{longtable}{|c|L{3cm}|L{6.1cm}|L{3.5cm}|}
+\hline
+\textbf{\#} & \textbf{Phần của BTL1} & \textbf{Thay đổi} & \textbf{Lý do} \\
+\hline
+\endfirsthead
+\hline
+\textbf{\#} & \textbf{Phần của BTL1} & \textbf{Thay đổi} & \textbf{Lý do} \\
+\hline
+\endhead
+1 & E-ERD (Mục 2) & Thêm mối liên kết 1:1 \textbf{QUAN\_LY\_CHI\_NHANH} giữa NHAN\_VIEN (bán phần) và CHI\_NHANH (toàn phần), thuộc tính \texttt{NgayNhanChuc} & Góp ý của giảng viên \\
+\hline
+2 & Mô tả (Mục 1.2.1, 1.2.4) & Bổ sung mô tả người quản lý chi nhánh và mối liên kết mới & Đồng bộ với E-ERD \\
+\hline
+3 & RB12 (Mục 1.3) & Viết lại theo mối liên kết mới & ``Đúng một quản lý mỗi chi nhánh'' nay do khóa chính của CHI\_NHANH đảm bảo \\
+\hline
+4 & Bảng CHI\_NHANH (Chương 3) & Thêm cột \texttt{MaNVQuanLy}, \texttt{NgayNhanChuc} & Ánh xạ mối liên kết 1:1 \\
+\hline
+5 & Bảng DON\_HANG (Chương 3) & Lưu thuộc tính suy diễn \texttt{TongTien} thành cột, do trigger tính & Câu 2.2.2 của BTL2 \\
+\hline
+6 & Giá trị liệt kê (RB14) & Lưu bằng mã không dấu, ví dụ \texttt{CHO\_THANH\_TOAN} & Tránh lỗi gõ dấu khi so sánh trong trigger, thủ tục \\
+\hline
+7 & Miền giá trị (RB14) & Bổ sung tập giá trị của \texttt{PhuongThucThanhToan} và \texttt{COMBO.Loai} & Cần tập giá trị để viết CHECK \\
+\hline
+8 & Thuộc tính \texttt{GHE.SoGhe} & Quy định dạng chữ hàng cộng hai chữ số, ví dụ A01 & Hàm gợi ý ghế liền nhau (câu 2.4) duyệt ghế theo hàng \\
+\hline
+9 & Cách đảm bảo ràng buộc toàn phần, RB5 & Toàn phần: trigger chặn xóa phần tử con cuối cùng cộng thủ tục kiểm tra sau khi nạp dữ liệu. RB5: bảng giá loại ngày lễ được chấp nhận mà không kiểm & SQL Server không có ràng buộc trì hoãn; danh sách ngày lễ không lưu trong CSDL \\
+\hline
+10 & Mô tả (Mục 1.2.1, 1.2.2) & Thêm quy định hạng thành viên (thường, VIP, VVIP) theo chi tiêu trong năm & Câu 2.4 cần hàm có ý nghĩa nghiệp vụ \\
+\hline
+11 & Mô tả (Mục 1.2.2) & Quy định khi nào được sửa suất chiếu & Câu 2.1: thủ tục sửa phải có điều kiện rõ ràng \\
+\hline
+12 & Mô tả (Mục 1.2.2) & Quy định khi nào được xóa suất chiếu & Câu 2.1: đề yêu cầu nêu khi nào được xóa và vì sao \\
+\hline
+13 & RB8, RB9 (Mục 1.3) & \texttt{ThoiGianDat} không được sửa sau khi tạo đơn và không được ở tương lai & Chặn việc kéo dài thời hạn giữ chỗ và lách RB9 \\
+\hline
+\end{longtable}
+\captionof{table}{Tổng hợp các thay đổi so với BTL1}
+}
+
+% =====================================================================
+\subsection{Thay đổi trên E-ERD}
+
+\subsubsection{Mối liên kết QUAN\_LY\_CHI\_NHANH (thay đổi 1, 2)}
+
+Theo góp ý của giảng viên, nhóm bổ sung mối liên kết \textbf{QUAN\_LY\_CHI\_NHANH} giữa \textbf{NHAN\_VIEN} và \textbf{CHI\_NHANH} có tỉ số 1:1, mang thuộc tính \texttt{NgayNhanChuc}. \textbf{CHI\_NHANH} tham gia toàn phần vì mỗi chi nhánh phải có một nhân viên quản lý; \textbf{NHAN\_VIEN} tham gia bán phần vì không phải nhân viên nào cũng quản lý chi nhánh.
+
+Ở BTL1, người quản lý chi nhánh chỉ được suy ra từ ``nhân viên không có người quản lý'' trong mối liên kết đệ quy \textbf{QUAN\_LY}. Cách này không thể hiện được trên E-ERD và dễ nhầm với trường hợp nhân viên chưa được phân công người quản lý. 
+
+Sau thay đổi, mô hình có 17 kiểu thực thể (không đổi) và 19 mối liên kết, gồm 18 mối liên kết nhị phân và 1 mối liên kết đệ quy; số mối liên kết 1:1 tăng từ 1 (\textbf{SO\_HUU}) lên 2.
+
+\begin{center}
+    \makebox[\textwidth][c]{\includegraphics[width=1.2\linewidth]{images/btldb - eerd.pdf}}
+\end{center}
+\captionof{figure}{Hình vẽ E-ERD sau khi điều chỉnh}
+\label{fig:eerd2}
+
+\textbf{Đoạn bổ sung vào mô tả hệ thống (Mục 1.2.1 của BTL1).} Mỗi chi nhánh do đúng một nhân viên quản lý, và hệ thống ghi nhận ngày nhân viên đó nhận chức. Nhân viên quản lý chi nhánh phải làm việc tại chính chi nhánh đó và là cấp cao nhất trong phân cấp quản lý của chi nhánh.
+
+\textbf{Đoạn bổ sung vào đặc tả mối liên kết (Mục 1.2.4 của BTL1, nhóm người dùng, nhân sự và chi nhánh).} Mối liên kết \textbf{QUAN\_LY\_CHI\_NHANH} giữa \textbf{NHAN\_VIEN} và \textbf{CHI\_NHANH} có tỉ số 1:1, mang thuộc tính \texttt{NgayNhanChuc}. \textbf{CHI\_NHANH} tham gia toàn phần vì mỗi chi nhánh phải có người quản lý.
+
+% =====================================================================
+\subsection{Thay đổi về mô tả nghiệp vụ}
+
+\subsubsection{Quy định hạng thành viên (thay đổi 10)}\label{sec:hang}
+
+BTL1 chỉ lưu điểm và ngày đăng ký của thẻ thành viên. BTL2 bổ sung quy định xếp hạng khách hàng theo chi tiêu trong một năm dương lịch:
+\begin{itemize}
+    \item \textbf{VVIP}: tổng tiền các đơn đã thanh toán trong năm từ 4.000.000 đồng và có ít nhất 8 đơn;
+    \item \textbf{VIP}: tổng tiền từ 1.000.000 đồng và có ít nhất 3 đơn;
+    \item \textbf{Thường}: các trường hợp còn lại.
+\end{itemize}
+Hạng thành viên là giá trị suy diễn, không lưu trong cơ sở dữ liệu và được tính bằng hàm \texttt{fn\_HangThanhVien} (câu 2.4). Quy định này không trái giả định ở Mục 1.2.2 của BTL1, vì điểm vẫn không được quy đổi thành tiền và hạng không ảnh hưởng đến giá vé hay khuyến mãi.
+
+\subsubsection{Quy định sửa và xóa suất chiếu (thay đổi 11, 12)}\label{sec:suaxoa}
+
+BTL1 chưa quy định khi nào được sửa hoặc xóa một suất chiếu. BTL2 bổ sung hai quy định, được kiểm tra trong các thủ tục \texttt{sp\_SuatChieu\_Sua} và \texttt{sp\_SuatChieu\_Xoa} (câu 2.1):
+\begin{itemize}
+    \item \textbf{Sửa:} chỉ sửa được suất chiếu chưa diễn ra. Nếu suất đã có vé (thuộc đơn chờ thanh toán hoặc đã thanh toán) thì chỉ được sửa thông tin lồng tiếng, không được đổi phim, phòng, ngày, giờ hay định dạng chiếu, vì các thông tin này quyết định ghế và giá của vé đã bán.
+    \item \textbf{Xóa:} chỉ xóa được suất chiếu chưa diễn ra và chưa có vé nào, sau khi đã xử lý các đơn quá hạn. Mục đích là hủy suất xếp nhầm hoặc phòng cần bảo trì. Suất đã diễn ra được giữ lại làm dữ liệu lịch sử cho thống kê doanh thu và cho điều kiện đánh giá phim (RB11).
+\end{itemize}
+Hai quy định này phù hợp với giả định ở Mục 1.2.2 của BTL1 rằng hệ thống không hỗ trợ đổi vé, hủy đơn hay hoàn tiền.
+
+% =====================================================================
+\subsection{Thay đổi về ràng buộc ngữ nghĩa}\label{sec:rb}
+
+Số ràng buộc ngữ nghĩa vẫn là 14. Các ràng buộc dưới đây được viết lại hoặc bổ sung; các ràng buộc còn lại giữ nguyên như Mục 1.3 của BTL1.
+
+\begin{enumerate}[label=\textbf{RB\arabic*.}, leftmargin=*]
+    \setcounter{enumi}{4}
+    \item \textbf{(Bổ sung) Tính duy nhất của bảng giá và quy tắc áp dụng giá vé:}
+    Giữ nguyên nội dung của BTL1. Vì danh sách ngày lễ không được lưu trong cơ sở dữ liệu (giả định của BTL1), khi kiểm tra \texttt{LoaiNgay} của bảng giá, hệ thống chỉ đối chiếu được ``ngày thường'' và ``cuối tuần'' từ ngày chiếu; bảng giá loại ``ngày lễ'' được chấp nhận mà không kiểm tra ngày chiếu có thật là ngày lễ hay không.
+
+    \setcounter{enumi}{7}
+    \item \textbf{(Bổ sung) Thời hạn giữ chỗ và quy tắc suy diễn trạng thái:}
+    Giữ nguyên các ý (a)--(d) của BTL1 và bổ sung:
+    \begin{enumerate}[label=(\alph*), nosep]
+        \setcounter{enumii}{4}
+        \item Trạng thái đơn hàng chỉ được chuyển theo hai hướng: từ ``chờ thanh toán'' sang ``đã thanh toán'' (khi chưa quá T phút và đơn có ít nhất một vé) hoặc từ ``chờ thanh toán'' sang ``hết hạn'' (khi đã quá T phút). ``Đã thanh toán'' và ``hết hạn'' là trạng thái cuối; đơn hàng mới luôn ở trạng thái ``chờ thanh toán''.
+        \item \texttt{ThoiGianDat} là thời điểm đã xảy ra: không được muộn hơn thời điểm tạo đơn và không được sửa sau khi đơn đã tạo. Nếu cho sửa, một đơn đang chờ có thể dời thời gian đặt về sau để kéo dài thời hạn giữ chỗ vô hạn.
+        \item Chỉ được thêm hoặc sửa vé và combo của đơn hàng đang ở trạng thái ``chờ thanh toán''.
+    \end{enumerate}
+
+    \setcounter{enumi}{11}
+    \item \textbf{(Viết lại) Phân cấp quản lý nhân sự trong chi nhánh:}
+    Trong mối liên kết đệ quy \textbf{QUAN\_LY} của \textbf{NHAN\_VIEN}, một nhân viên không được tự quản lý chính mình và phân cấp quản lý không được tạo thành vòng lặp. Nhân viên ở vai trò ``quản lý'' phải làm việc tại cùng chi nhánh (qua \textbf{LAM\_VIEC\_TAI}) với các nhân viên ``được quản lý''. Nhân viên quản lý một chi nhánh (qua \textbf{QUAN\_LY\_CHI\_NHANH}) phải làm việc tại chính chi nhánh đó và không có người quản lý trực tiếp; mọi nhân viên khác của chi nhánh đều phải có người quản lý trực tiếp.
+
+    \setcounter{enumi}{13}
+    \item \textbf{(Bổ sung) Miền giá trị và tính duy nhất của các thuộc tính:}
+    Giữ nguyên các ý (a)--(c) của BTL1 và bổ sung:
+    \begin{enumerate}[label=(\alph*), nosep]
+        \setcounter{enumii}{3}
+        \item \texttt{PhuongThucThanhToan} thuộc \{tiền mặt, thẻ ngân hàng, MoMo, ZaloPay\}, được phép rỗng khi đơn chưa thanh toán và bắt buộc có giá trị khi đơn đã thanh toán; \texttt{Loai} của \textbf{COMBO} thuộc \{đơn, đôi, nhóm\}.
+        \item \texttt{SoGhe} có dạng một chữ cái chỉ hàng ghế theo sau là hai chữ số, ví dụ A01, C06.
+        \item \texttt{MaNVQuanLy} và \texttt{NgayNhanChuc} của \textbf{CHI\_NHANH} cùng rỗng hoặc cùng có giá trị; một nhân viên quản lý tối đa một chi nhánh.
+        \item \texttt{TongTien} của \textbf{DON\_HANG} là số nguyên không âm, được tính theo RB10.
+    \end{enumerate}
+\end{enumerate}
+
+% =====================================================================
+\subsection{Thay đổi trên lược đồ quan hệ}
+
+Hình \ref{fig:mapping2} là lược đồ quan hệ sau điều chỉnh. Các bảng thay đổi được trình bày theo đúng quy ước ký hiệu của Chương 3 BTL1; các bảng không nêu ở đây giữ nguyên như BTL1.
+
+\begin{center}
+    \makebox[\textwidth][c]{\includegraphics[width=0.95\linewidth]{images/btldb - mapping.pdf}}
+\end{center}
+\captionof{figure}{Hình vẽ mô hình quan hệ sau khi điều chỉnh}
+\label{fig:mapping2}
+
+\begingroup
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.6em}
+
+\textbf{CHI\_NHANH} (\underline{MaChiNhanh}, TenRap, DiaChi, MaNVQuanLy, NgayNhanChuc) \hfill \textit{(thay đổi 4)}\\
+\hspace*{2em}PK: MaChiNhanh \\
+\hspace*{2em}FK: MaNVQuanLy $\Rightarrow$ NHAN\_VIEN (MaNhanVien) \\
+\hspace*{2em}UQ: TenRap \\
+\hspace*{2em}UQ: DiaChi \\
+\hspace*{2em}UQ: MaNVQuanLy (chỉ áp dụng khi MaNVQuanLy không rỗng) \\
+\hspace*{2em}*Kiểm tra toàn phần của CHI\_NHANH trong QUAN\_LY\_CHI\_NHANH: MaNVQuanLy không rỗng (được rỗng tạm thời khi khởi tạo chi nhánh, trước khi có nhân viên). \\
+\hspace*{2em}*MaNVQuanLy và NgayNhanChuc cùng rỗng hoặc cùng không rỗng. \\
+\hspace*{2em}*Nhân viên MaNVQuanLy phải làm việc tại chính chi nhánh đó và không có người quản lý (RB12). \\
+
+Mối liên kết 1:1 được ánh xạ bằng khóa ngoại đặt ở phía tham gia toàn phần (CHI\_NHANH). \texttt{MaNVQuanLy} được phép rỗng tạm thời vì NHAN\_VIEN (qua \texttt{MaChiNhanh}) và CHI\_NHANH (qua \texttt{MaNVQuanLy}) tham chiếu vòng lẫn nhau, trong khi SQL Server không hỗ trợ ràng buộc trì hoãn: dữ liệu được nạp theo thứ tự tạo chi nhánh, tạo nhân viên làm tại chi nhánh, rồi cập nhật người quản lý.
+
+\textbf{DON\_HANG} (\underline{MaDonHang}, TrangThai, ThoiGianDat, PhuongThucThanhToan, MaKhachHang, MaKhuyenMai, TongTien) \hfill \textit{(thay đổi 5, 13)}\\
+\hspace*{2em}PK: MaDonHang \\
+\hspace*{2em}FK: MaKhachHang $\Rightarrow$ KHACH\_HANG (MaKhachHang) \\
+\hspace*{4.1em}(MaKhachHang, MaKhuyenMai) $\Rightarrow$ NHAN\_KHUYEN\_MAI (MaKhachHang, MaKhuyenMai) \\
+\hspace*{2em}UQ: (MaKhachHang, MaKhuyenMai) (chỉ áp dụng khi MaKhuyenMai không rỗng và TrangThai khác ``hết hạn'') \\
+\hspace*{2em}Not null: MaKhachHang, TongTien \\
+\hspace*{2em}*TongTien được tính theo RB10, chỉ tính lại khi đơn ở trạng thái ``chờ thanh toán''; chốt giá trị cuối cùng khi đơn chuyển sang ``đã thanh toán''. \\
+\hspace*{2em}*ThoiGianDat không được sửa sau khi tạo đơn. \\
+\hspace*{2em}*Kiểm tra mỗi DON\_HANG có TrangThai khác ``hết hạn'' phải có ít nhất một VE (MaDonHang). \\
+\hspace*{2em}*Khi TrangThai DON\_HANG chuyển sang ``hết hạn'', toàn bộ VE của đơn bị xóa. \\
+\hspace*{2em}*PhuongThucThanhToan được phép rỗng khi đơn hàng chưa thanh toán. \\
+
+\textbf{GHE} (\underline{MaChiNhanh, MaPhong, SoGhe}, LoaiGhe) \hfill \textit{(thay đổi 8)}\\
+\hspace*{2em}PK: (MaChiNhanh, MaPhong, SoGhe) \\
+\hspace*{2em}FK: (MaChiNhanh, MaPhong) $\Rightarrow$ PHONG\_CHIEU (MaChiNhanh, MaPhong) \\
+\hspace*{2em}*SoGhe có dạng chữ hàng cộng hai chữ số (ví dụ A01). \\
+\hspace*{2em}*Kiểm tra tham gia toàn phần của PHONG\_CHIEU trong GHE (MaChiNhanh, MaPhong). \\
+
+\endgroup
+
+% =====================================================================
+\subsection{Điều chỉnh khi hiện thực trên SQL Server}
+
+\subsubsection{Giá trị liệt kê lưu bằng mã không dấu (thay đổi 6, 7)}\label{sec:malietke}
+
+Cơ sở dữ liệu chỉ lưu mã không dấu; ứng dụng đổi sang nhãn tiếng Việt khi hiển thị. Cách này tránh lỗi gõ dấu khi so sánh chuỗi trong trigger và thủ tục.
+
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+{\small
+\begin{tabularx}{\textwidth}{|L{5.6cm}|Y|}
+\hline
+\textbf{Thuộc tính} & \textbf{Mã $\rightarrow$ nhãn hiển thị} \\
+\hline
+DON\_HANG.TrangThai & CHO\_THANH\_TOAN $\rightarrow$ Chờ thanh toán; DA\_THANH\_TOAN $\rightarrow$ Đã thanh toán; HET\_HAN $\rightarrow$ Hết hạn \\
+\hline
+DON\_HANG.PhuongThucThanhToan & TIEN\_MAT $\rightarrow$ Tiền mặt; THE $\rightarrow$ Thẻ ngân hàng; MOMO $\rightarrow$ MoMo; ZALOPAY $\rightarrow$ ZaloPay \\
+\hline
+LoaiGhe & THUONG $\rightarrow$ Thường; VIP $\rightarrow$ VIP; SWEETBOX $\rightarrow$ Sweetbox \\
+\hline
+LoaiNgay & NGAY\_THUONG $\rightarrow$ Ngày thường; CUOI\_TUAN $\rightarrow$ Cuối tuần; NGAY\_LE $\rightarrow$ Ngày lễ \\
+\hline
+DoiTuongKhachHang & NGUOI\_LON $\rightarrow$ Người lớn; HSSV $\rightarrow$ Học sinh, sinh viên; TRE\_EM $\rightarrow$ Trẻ em \\
+\hline
+LoaiVoucher & PHAN\_TRAM $\rightarrow$ Phần trăm; TIEN\_CO\_DINH $\rightarrow$ Số tiền cố định \\
+\hline
+GioiTinh & NAM $\rightarrow$ Nam; NU $\rightarrow$ Nữ; KHAC $\rightarrow$ Khác \\
+\hline
+COMBO.Loai & DON $\rightarrow$ Đơn; DOI $\rightarrow$ Đôi; NHOM $\rightarrow$ Nhóm \\
+\hline
+LongTieng & Y $\rightarrow$ Có lồng tiếng; N $\rightarrow$ Phụ đề \\
+\hline
+LoaiPhong, DinhDang, DinhDangChieu, Rated & Giữ nguyên: 2D, 3D, IMAX; P, K, T13, T16, T18, C \\
+\hline
+\end{tabularx}
+}
+\captionof{table}{Mã liệt kê và nhãn hiển thị}
+\end{center}
+
+\subsubsection{Ràng buộc tham gia toàn phần (thay đổi 9)}
+
+SQL Server không có ràng buộc trì hoãn (deferred constraint), nên các dòng ``*Kiểm tra toàn phần'' của Chương 3 không chặn được ngay lúc thêm dữ liệu: khi vừa tạo một chi nhánh thì chi nhánh chưa thể có phòng chiếu. Nhóm đảm bảo các ràng buộc này bằng hai cách kết hợp: trigger chặn xóa phần tử con cuối cùng (ví dụ không xóa phòng chiếu cuối cùng của một chi nhánh), và thủ tục \texttt{sp\_KiemTraToanPhan} liệt kê các vi phạm, được chạy sau khi nạp dữ liệu; kết quả rỗng nghĩa là dữ liệu hợp lệ.
+
+\subsubsection{Ràng buộc duy nhất có điều kiện}
+
+Hai ràng buộc UQ ``chỉ áp dụng khi \ldots'' (\texttt{MaNVQuanLy} của CHI\_NHANH và cặp (\texttt{MaKhachHang}, \texttt{MaKhuyenMai}) của DON\_HANG) được cài bằng \textbf{chỉ mục duy nhất có điều kiện lọc} (filtered unique index). Ràng buộc UNIQUE thông thường của SQL Server coi hai giá trị rỗng là trùng nhau, nên không cho phép nhiều chi nhánh chưa có quản lý hoặc nhiều đơn không dùng khuyến mãi.
+
+\subsubsection{Hành động khi xóa, sửa dòng cha}
+
+Mọi khóa ngoại để ở chế độ mặc định NO ACTION, tương ứng RESTRICT trong bài giảng: chặn xóa hoặc sửa dòng cha khi còn dòng con. Không dùng CASCADE vì VE tham chiếu tới cả SUAT\_CHIEU và GHE cùng qua phòng chiếu, còn NHAN\_VIEN tự tham chiếu chính nó, khiến SQL Server báo lỗi nhiều đường lan truyền (multiple cascade paths).
+
+\subsubsection{Xử lý đơn quá hạn và nạp dữ liệu lịch sử}
+
+RB8 yêu cầu đơn quá T phút phải chuyển sang ``hết hạn''; BTL1 ghi rằng việc này được xử lý định kỳ hoặc ngay khi có yêu cầu đặt ghế liên quan. Nhóm hiện thực bằng thủ tục \texttt{sp\_XuLyDonQuaHan}, được ứng dụng gọi trước khi hiển thị sơ đồ ghế và trước khi xóa suất chiếu (T = 10 phút, lấy từ hàm \texttt{fn\_ThoiHanGiuCho}).
+
+Quy tắc ``chỉ thanh toán trong T phút'' được so với thời điểm hiện tại, nên không thể nạp đơn đã thanh toán trong quá khứ làm dữ liệu mẫu. Tệp dữ liệu mẫu bật cờ phiên \texttt{NAP\_LICH\_SU} (qua \texttt{sp\_set\_session\_context}) trong lúc nạp các đơn này; khi cờ bật, trigger chỉ bỏ qua việc so với giờ hiện tại và gán thời gian in vé bằng thời gian đặt cộng 5 phút, mọi kiểm tra khác vẫn chạy. Cờ chỉ có hiệu lực trong phiên kết nối nạp dữ liệu, nên không ảnh hưởng đến ứng dụng.

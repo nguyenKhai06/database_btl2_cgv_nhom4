@@ -1,0 +1,335 @@
+% =====================================================================
+\subsection{Câu 1.1: Tạo bảng và hiện thực các ràng buộc}
+Câu 1.1 yêu cầu viết câu lệnh tạo tất cả các bảng với khóa chính, khóa ngoại, ràng buộc dữ liệu và các ràng buộc ngữ nghĩa đã mô tả ở BTL1; ràng buộc nào viết được bằng CHECK thì không dùng trigger. Mục này trình bày quy ước hiện thực, các ràng buộc khai báo trong lệnh tạo bảng, bảng đối chiếu cách hiện thực từng ràng buộc ngữ nghĩa, và các trigger, thủ tục hiện thực các ràng buộc đó.
+
+\subsubsection{Quy ước hiện thực}
+
+Cơ sở dữ liệu tên \texttt{CGV\_Nhom4}, tạo với \texttt{COLLATE Vietnamese\_CI\_AS} để so sánh và sắp xếp chuỗi tiếng Việt đúng; mọi đối tượng nằm trong schema \texttt{dbo}. Tên bảng và tên cột giữ đúng lược đồ quan hệ đã điều chỉnh ở Chương 2.
+
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+{\small
+\begin{tabularx}{\textwidth}{|L{5.2cm}|L{4.2cm}|Y|}
+\hline
+\textbf{Loại cột} & \textbf{Kiểu dữ liệu} & \textbf{Ghi chú} \\
+\hline
+Mã (Ma\ldots), trừ MaPhong và SoGhe & VARCHAR(10) & \\
+\hline
+MaPhong / SoGhe & VARCHAR(5) / VARCHAR(4) & SoGhe dạng A01 \\
+\hline
+Tên ngắn / TenPhim & NVARCHAR(100) / NVARCHAR(200) & NVARCHAR để lưu tiếng Việt \\
+\hline
+Địa chỉ / mô tả, nhận xét & NVARCHAR(200) / NVARCHAR(1000) & \\
+\hline
+Email / MatKhau & VARCHAR(100) / VARCHAR(255) & MatKhau lưu chuỗi băm \\
+\hline
+SDT / CCCD & VARCHAR(10) / CHAR(12) & Chỉ gồm chữ số \\
+\hline
+Tiền & INT & Đơn vị đồng \\
+\hline
+Ngày / giờ / thời điểm & DATE / TIME(0) / DATETIME2(0) & Chính xác tới giây \\
+\hline
+Mã liệt kê & VARCHAR vừa đủ mã dài nhất & Xem Mục \ref{sec:malietke} \\
+\hline
+\end{tabularx}
+}
+\captionof{table}{Kiểu dữ liệu dùng chung}
+\end{center}
+
+Cột khóa ngoại có kiểu giống hệt cột được tham chiếu, kể cả độ dài. Mọi ràng buộc đều được đặt tên theo mẫu thống nhất; khi một câu lệnh vi phạm CHECK hay UNIQUE, SQL Server trả về thông báo chứa tên ràng buộc, nhờ đó ứng dụng đổi được thành thông báo tiếng Việt tương ứng.
+
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+{\small
+\begin{tabularx}{\textwidth}{|L{4.3cm}|L{5cm}|Y|}
+\hline
+\textbf{Loại} & \textbf{Mẫu tên} & \textbf{Ví dụ} \\
+\hline
+Khóa chính & PK\_<Bảng> & PK\_SuatChieu \\
+\hline
+Khóa ngoại & FK\_<Bảng>\_<BảngĐích> & FK\_Ve\_Ghe \\
+\hline
+UNIQUE & UQ\_<Bảng>\_<Cột> & UQ\_NguoiDung\_Email \\
+\hline
+CHECK & CK\_<Bảng>\_<NộiDung> & CK\_KhuyenMai\_MotDang \\
+\hline
+DEFAULT & DF\_<Bảng>\_<Cột> & DF\_DonHang\_TrangThai \\
+\hline
+Chỉ mục duy nhất có lọc & UX\_<Bảng>\_<NộiDung> & UX\_DonHang\_KhuyenMai \\
+\hline
+Trigger / thủ tục / hàm / view & trg\_\ldots / sp\_\ldots / fn\_\ldots / v\_\ldots & trg\_Ve\_RangBuoc \\
+\hline
+\end{tabularx}
+}
+\captionof{table}{Quy ước đặt tên ràng buộc và đối tượng}
+\end{center}
+
+Mã nguồn được chia thành các tệp đánh số theo thứ tự chạy; tệp \texttt{run\_all.sql} gọi lần lượt các tệp để dựng lại toàn bộ cơ sở dữ liệu từ đầu:
+
+\begin{center}
+\renewcommand{\arraystretch}{1.2}
+{\small
+\begin{tabularx}{\textwidth}{|L{4.3cm}|Y|}
+\hline
+\textbf{Tệp} & \textbf{Nội dung} \\
+\hline
+00\_create\_db.sql & Xóa và tạo lại CSDL \texttt{CGV\_Nhom4} \\
+\hline
+01\_schema.sql & 25 bảng với PK, FK, UNIQUE, CHECK, DEFAULT và 2 chỉ mục duy nhất có lọc \\
+\hline
+02\_helpers.sql & Hàm \texttt{fn\_ThoiHanGiuCho}, \texttt{fn\_LoaiNgay}; view \texttt{v\_SuatChieuThoiGian}, \texttt{v\_TongTienDon} \\
+\hline
+03\_triggers/ & Các trigger hiện thực ràng buộc ngữ nghĩa, mỗi trigger một tệp \\
+\hline
+04\_tongtien.sql & 5 trigger tính \texttt{DON\_HANG.TongTien} (câu 2.2.2) \\
+\hline
+05\_crud\_suatchieu.sql & Thủ tục thêm, sửa, xóa suất chiếu (câu 2.1) \\
+\hline
+06\_procs.sql & Thủ tục truy vấn (câu 2.3) và thủ tục hỗ trợ \\
+\hline
+07\_functions.sql & Hai hàm của câu 2.4 \\
+\hline
+08\_seed.sql & Dữ liệu mẫu (câu 1.2), nạp sau khi mọi trigger đã bật \\
+\hline
+\end{tabularx}
+}
+\captionof{table}{Tổ chức mã nguồn}
+\end{center}
+
+Dữ liệu mẫu được nạp sau cùng, khi mọi ràng buộc và trigger đã hoạt động; nạp thành công cũng là bằng chứng dữ liệu mẫu thỏa toàn bộ ràng buộc.
+
+\subsubsection{Các ràng buộc khai báo trong lệnh tạo bảng}
+
+Mọi ràng buộc viết được bằng khai báo đều nằm trong lệnh \texttt{CREATE TABLE}: 25 khóa chính, 31 khóa ngoại, các ràng buộc UNIQUE, CHECK, DEFAULT, NOT NULL và 2 chỉ mục duy nhất có lọc. Các điểm đáng chú ý:
+
+\textbf{Thứ tự tạo bảng và khóa ngoại vòng.} Bảng cha được tạo trước bảng con. Riêng NHAN\_VIEN và CHI\_NHANH tham chiếu vòng lẫn nhau, nên CHI\_NHANH được tạo trước mà chưa có khóa ngoại tới NHAN\_VIEN; khóa ngoại \texttt{FK\_ChiNhanh\_NhanVien} được thêm bằng \texttt{ALTER TABLE} ở cuối tệp.
+
+\textbf{RB2 bằng hai khóa ngoại ghép dùng chung cột.} Bảng VE dùng chung hai cột \texttt{MaChiNhanh}, \texttt{MaPhong} cho cả khóa ngoại tới SUAT\_CHIEU và khóa ngoại tới GHE, nên ghế của vé buộc phải nằm trong đúng phòng của suất chiếu. Để SUAT\_CHIEU làm đích của khóa ngoại ghép, bảng này có thêm ràng buộc duy nhất \texttt{UQ\_SuatChieu\_Phong} trên (\texttt{MaSuatChieu}, \texttt{MaChiNhanh}, \texttt{MaPhong}). Ý ``mỗi ghế chỉ một vé trong một suất'' do \texttt{UQ\_Ve\_GheSuat} đảm bảo.
+
+\begin{lstlisting}
+CONSTRAINT FK_Ve_SuatChieu FOREIGN KEY (MaSuatChieu, MaChiNhanh, MaPhong)
+                           REFERENCES dbo.SUAT_CHIEU (MaSuatChieu, MaChiNhanh, MaPhong),
+CONSTRAINT FK_Ve_Ghe       FOREIGN KEY (MaChiNhanh, MaPhong, SoGhe)
+                           REFERENCES dbo.GHE (MaChiNhanh, MaPhong, SoGhe),
+CONSTRAINT UQ_Ve_GheSuat   UNIQUE (MaSuatChieu, MaChiNhanh, MaPhong, SoGhe)
+\end{lstlisting}
+
+\textbf{Ngày sinh hợp lệ.} Ba cột ngày, tháng, năm sinh được ghép thành chuỗi \texttt{yyyymmdd} rồi chuyển sang kiểu DATE bằng \texttt{TRY\_CONVERT}; ngày không có thật như 31/04 hay 29/02/2023 cho kết quả NULL và bị chặn. Khi thiếu năm, phép thử dùng năm nhuận 2000 để 29/02 vẫn hợp lệ.
+
+\begin{lstlisting}
+CONSTRAINT CK_NguoiDung_NgayHopLe CHECK (
+    NgaySinh IS NULL OR ThangSinh IS NULL OR
+    TRY_CONVERT(DATE, CONCAT(COALESCE(NamSinh, 2000),
+                             RIGHT(CONCAT('0', ThangSinh), 2),
+                             RIGHT(CONCAT('0', NgaySinh), 2)), 112) IS NOT NULL)
+\end{lstlisting}
+
+\textbf{Số điện thoại và CCCD chỉ gồm chữ số.} Dùng mẫu \texttt{LIKE REPLICATE('[0-9]', 12)} thay vì \texttt{NOT LIKE '\%[\textasciicircum0-9]\%'}: cột \texttt{CHAR(12)} tự đệm khoảng trắng ở cuối, mà phép LIKE bỏ qua khoảng trắng cuối, nên cách thứ hai sẽ để lọt CCCD chỉ có 5 chữ số.
+
+\textbf{Khuyến mãi thuộc đúng một dạng (chuyên biệt hóa VOUCHER, THE\_QUA\_TANG).} Ràng buộc \texttt{CK\_KhuyenMai\_MotDang} bảo đảm mỗi khuyến mãi hoặc là voucher (có loại và giá trị, không có thông tin quà) hoặc là thẻ quà tặng (ngược lại).
+
+\textbf{Ràng buộc duy nhất có điều kiện bằng chỉ mục lọc.} UNIQUE thông thường của SQL Server coi hai giá trị NULL là trùng nhau, nên hai ràng buộc ``chỉ áp dụng khi \ldots'' được cài bằng chỉ mục duy nhất có lọc. Chỉ những dòng thỏa điều kiện \texttt{WHERE} mới nằm trong chỉ mục và bị kiểm tra trùng. Với \texttt{UX\_DonHang\_KhuyenMai}, đơn hết hạn rời khỏi chỉ mục, nên khuyến mãi của đơn hết hạn được trả lại cho khách dùng tiếp (RB7(c)).
+
+\begin{lstlisting}
+CREATE UNIQUE NONCLUSTERED INDEX UX_ChiNhanh_QuanLy
+    ON dbo.CHI_NHANH (MaNVQuanLy)
+    WHERE MaNVQuanLy IS NOT NULL;
+
+CREATE UNIQUE NONCLUSTERED INDEX UX_DonHang_KhuyenMai
+    ON dbo.DON_HANG (MaKhachHang, MaKhuyenMai)
+    WHERE MaKhuyenMai IS NOT NULL AND TrangThai <> 'HET_HAN';
+\end{lstlisting}
+
+SQL Server yêu cầu tùy chọn \texttt{QUOTED\_IDENTIFIER} và \texttt{ANSI\_NULLS} bật khi tạo chỉ mục lọc và khi thêm, sửa dữ liệu vào bảng có chỉ mục lọc. Vì các thủ tục và trigger ghi nhớ giá trị của hai tùy chọn này tại thời điểm tạo, \texttt{run\_all.sql} bật chúng ngay dòng đầu, trước mọi lệnh tạo đối tượng.
+
+\subsubsection{Đối chiếu cách hiện thực các ràng buộc ngữ nghĩa}
+
+Bảng dưới đây cho biết mỗi ràng buộc ngữ nghĩa của BTL1 được hiện thực bằng ràng buộc khai báo, trigger hay thủ tục. Các ràng buộc chỉ viết được bằng trigger là những ràng buộc liên quan tới nhiều bảng hoặc nhiều dòng.
+
+{\small
+\renewcommand{\arraystretch}{1.25}
+\begin{longtable}{|L{1.9cm}|L{6.8cm}|L{5.8cm}|}
+\hline
+\textbf{RB} & \textbf{Cách hiện thực} & \textbf{Đối tượng} \\
+\hline
+\endfirsthead
+\hline
+\textbf{RB} & \textbf{Cách hiện thực} & \textbf{Đối tượng} \\
+\hline
+\endhead
+RB1 & Trigger trên VE & trg\_Ve\_RangBuoc \\
+\hline
+RB2 & Khai báo: 2 khóa ngoại ghép của VE, UNIQUE ghế trong suất & FK\_Ve\_SuatChieu, FK\_Ve\_Ghe, UQ\_Ve\_GheSuat \\
+\hline
+RB3 & Trigger trên SUAT\_CHIEU, BO\_PHIM, DINH\_DANG\_PHIM, PHONG\_CHIEU & trg\_SuatChieu\_HopLe, trg\_BoPhim\_NgayKhoiChieu, trg\_DinhDangPhim\_Xoa, trg\_PhongChieu\_LoaiPhong \\
+\hline
+RB4 & Trigger (câu 2.2.1); UNIQUE chỉ chặn trùng giờ bắt đầu & trg\_SuatChieu\_KhongChongLap, trg\_BoPhim\_ThoiLuong, UQ\_SuatChieu\_KhungGio \\
+\hline
+RB5 & UNIQUE 4 tiêu chí (khai báo) và trigger kiểm loại ghế, định dạng, loại ngày, giá vé & UQ\_BangGia\_TieuChi, trg\_Ve\_RangBuoc \\
+\hline
+RB6 & Trigger trên CO\_MUA\_COMBO và khi đơn chuyển sang đã thanh toán & trg\_CoMuaCombo\_TonKho, trg\_DonHang\_TruKhoCombo \\
+\hline
+RB7 & (a) khóa ngoại ghép, (c) chỉ mục lọc: khai báo; (b) trigger & FK\_DonHang\_NhanKhuyenMai, UX\_DonHang\_KhuyenMai; trg\_DonHang\_KhuyenMaiConHan, trg\_KhuyenMai\_ThoiHan \\
+\hline
+RB8 & Trigger vòng đời đơn, trigger kiểm thời gian in vé, thủ tục xử lý đơn quá hạn & trg\_DonHang\_TrangThai, trg\_Ve\_RangBuoc, sp\_XuLyDonQuaHan, fn\_ThoiHanGiuCho \\
+\hline
+RB9 & Trigger trên VE; \texttt{ThoiGianDat} bị khóa không cho sửa & trg\_Ve\_RangBuoc, trg\_DonHang\_TrangThai \\
+\hline
+RB10 & Cột TongTien và 5 trigger (câu 2.2.2) & v\_TongTienDon, 04\_tongtien.sql \\
+\hline
+RB11 & Trigger trên DANH\_GIA\_PHIM & trg\_DanhGiaPhim\_DieuKien \\
+\hline
+RB12 & CHECK tự quản lý (khai báo) và trigger & CK\_NhanVien\_QuanLy, trg\_NhanVien\_PhanCap, trg\_ChiNhanh\_QuanLy \\
+\hline
+RB13 & Trigger trên DANG\_KY\_CA và CA\_TRUC & trg\_DangKyCa\_KhongTrung, trg\_CaTruc\_KhongTrung \\
+\hline
+RB14 & CHECK, UNIQUE, NOT NULL, DEFAULT và 2 chỉ mục lọc & 01\_schema.sql \\
+\hline
+Toàn phần, rời nhau & Trigger chặn trùng nhân viên -- khách hàng, chặn xóa phần tử con cuối cùng; thủ tục kiểm tra sau khi nạp dữ liệu & trg\_KhachHang\_RoiNhau, trg\_PhongChieu\_XoaCuoi, trg\_Ghe\_XoaCuoi, sp\_KiemTraToanPhan \\
+\hline
+\end{longtable}
+\captionof{table}{Đối chiếu cách hiện thực ràng buộc ngữ nghĩa}
+}
+
+Mọi trigger kiểm tra đều theo mẫu của bài giảng: xét cả tập dòng trong bảng \texttt{inserted} bằng phép kết, không gán một dòng vào biến (vì trigger của SQL Server chạy một lần cho cả câu lệnh, không phải cho từng dòng); khi phát hiện vi phạm thì \texttt{ROLLBACK} rồi \texttt{THROW} một mã lỗi riêng kèm thông báo nêu giá trị gây lỗi. Mỗi nhóm đối tượng dùng một dải mã lỗi riêng (51001--51008 cho đơn hàng và vé, 520xx--525xx cho suất chiếu và nhân sự, 530xx--533xx cho combo, khuyến mãi, đánh giá và ca trực) để ứng dụng biết lỗi thuộc ô nhập nào.
+
+\subsubsection{Câu lệnh tạo bảng}
+
+\lstinputlisting{code/01_schema.sql}
+
+\subsubsection{Hàm và view dùng chung}\label{sec:helpers}
+
+Các đối tượng dưới đây được nhiều trigger, thủ tục và hàm của cả nhóm dùng chung, để mỗi công thức chỉ nằm ở một chỗ:
+\begin{itemize}
+    \item \texttt{fn\_ThoiHanGiuCho()}: trả về thời hạn giữ chỗ T = 10 phút. Không nơi nào viết cứng số 10.
+    \item \texttt{fn\_LoaiNgay(@Ngay)}: trả về \texttt{CUOI\_TUAN} hoặc \texttt{NGAY\_THUONG}. Hàm tính thứ trong tuần bằng số ngày kể từ 01/01/1900 (một ngày thứ Hai), nên không phụ thuộc thiết lập \texttt{SET DATEFIRST} của từng máy như \texttt{DATEPART(WEEKDAY, \ldots)}.
+    \item \texttt{v\_SuatChieuThoiGian}: thời điểm bắt đầu và kết thúc của mỗi suất chiếu (RB4, RB9). Dùng kiểu \texttt{DATETIME2} có cả ngày, nên suất 23:00 dài 130 phút kết thúc lúc 01:10 ngày hôm sau.
+    \item \texttt{v\_TongTienDon}: công thức RB10, là nền của 5 trigger câu 2.2.2 (trình bày ở Mục \ref{sec:222}).
+\end{itemize}
+
+\lstinputlisting{code/02_helpers.sql}
+
+\subsubsection{Trigger vòng đời đơn hàng: \texttt{trg\_DonHang\_TrangThai} (RB8)}
+
+\textbf{Ràng buộc.} Đơn hàng chỉ được chuyển trạng thái theo hai hướng: từ ``chờ thanh toán'' sang ``đã thanh toán'' khi chưa quá T phút và đơn có vé, hoặc sang ``hết hạn'' khi đã quá T phút. Thời gian đặt không được sửa và không được ở tương lai (RB8(e)--(f) ở Mục \ref{sec:rb}).
+
+\textbf{Thao tác DML có thể gây vi phạm:} \texttt{INSERT} DON\_HANG (đơn mới không ở trạng thái chờ, giờ đặt ở tương lai); \texttt{UPDATE} \texttt{TrangThai} của DON\_HANG (chuyển sai hướng, thanh toán quá hạn hoặc không có vé, hết hạn sớm); \texttt{UPDATE} \texttt{ThoiGianDat} của DON\_HANG.
+
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+{\small
+\begin{tabularx}{\textwidth}{|L{1.4cm}|Y|L{1.4cm}|}
+\hline
+\textbf{Bước} & \textbf{Kiểm tra / việc tự làm} & \textbf{Mã lỗi} \\
+\hline
+INSERT & Đơn mới phải ở CHO\_THANH\_TOAN; thời gian đặt không ở tương lai (cho dư 1 phút do làm tròn tới giây) & 51007 \\
+\hline
+(1) & Chỉ cho phép CHO\_THANH\_TOAN $\rightarrow$ DA\_THANH\_TOAN và CHO\_THANH\_TOAN $\rightarrow$ HET\_HAN & 51007 \\
+\hline
+(2) & Sang HET\_HAN khi đã quá T phút kể từ thời gian đặt & 51007 \\
+\hline
+(3) & Thanh toán khi chưa quá T phút (bỏ qua khi bật cờ nạp lịch sử) & 51008 \\
+\hline
+(4) & Thanh toán khi đơn có ít nhất một vé & 51008 \\
+\hline
+(5) & Không cho sửa \texttt{ThoiGianDat} & 51007 \\
+\hline
+Tự làm & Đơn vừa sang HET\_HAN: xóa vé để ghế trống lại. Đơn vừa sang DA\_THANH\_TOAN: gán \texttt{ThoiGianInVe} cho mọi vé của đơn (nạp lịch sử: thời gian đặt cộng 5 phút) & \\
+\hline
+\end{tabularx}
+}
+\captionof{table}{Các bước của trg\_DonHang\_TrangThai}
+\end{center}
+
+Trong trigger \texttt{UPDATE}, bảng \texttt{deleted} chứa dòng trước khi sửa và \texttt{inserted} chứa dòng sau khi sửa; kết hai bảng theo \texttt{MaDonHang} cho biết mỗi đơn chuyển từ trạng thái nào sang trạng thái nào. Dòng đầu trigger bỏ qua các câu \texttt{UPDATE} không đụng tới \texttt{TrangThai} và \texttt{ThoiGianDat}, nhờ đó trigger không chạy lại mỗi khi trigger khác ghi cột \texttt{TongTien}.
+
+\lstinputlisting{code/trg_DonHang_TrangThai.sql}
+
+\subsubsection{Thủ tục xử lý đơn quá hạn: \texttt{sp\_XuLyDonQuaHan} (RB8)}
+
+Thủ tục chuyển mọi đơn chờ thanh toán đã quá T phút sang hết hạn bằng một câu \texttt{UPDATE}; việc xóa vé do \texttt{trg\_DonHang\_TrangThai} tự làm. Mệnh đề \texttt{OUTPUT} ghi mã các đơn vừa chuyển vào một bảng biến để đếm và trả về \texttt{SoDonHetHan}. Thủ tục được ứng dụng gọi trước khi hiển thị sơ đồ ghế, được \texttt{sp\_SuatChieu\_Xoa} gọi trước khi xóa suất, và được gọi tay khi demo; gọi lặp lại nhiều lần vẫn an toàn.
+
+\lstinputlisting{code/sp_XuLyDonQuaHan.sql}
+
+\subsubsection{Trigger ràng buộc của vé: \texttt{trg\_Ve\_RangBuoc} (RB1, RB5, RB8, RB9)}
+
+\textbf{Thao tác DML có thể gây vi phạm:} \texttt{INSERT} VE; \texttt{UPDATE} VE ở các cột \texttt{MaDonHang}, \texttt{MaSuatChieu}, \texttt{SoGhe}, \texttt{MaBangGia}, \texttt{GiaVe}, \texttt{ThoiGianInVe}. Thay đổi trạng thái đơn và thời gian đặt do \texttt{trg\_DonHang\_TrangThai} xử lý.
+
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+{\small
+\begin{tabularx}{\textwidth}{|L{1.2cm}|L{1.3cm}|Y|L{1.3cm}|}
+\hline
+\textbf{Bước} & \textbf{RB} & \textbf{Kiểm tra} & \textbf{Mã lỗi} \\
+\hline
+(1) & RB8(g) & Đơn chứa vé (cả đơn mới và đơn cũ khi chuyển vé) phải đang CHO\_THANH\_TOAN & 51006 \\
+\hline
+(2) & RB1 & Mọi vé trong một đơn cùng một suất chiếu & 51001 \\
+\hline
+(3) & RB5 & Bảng giá khớp loại ghế, định dạng chiếu và loại ngày; thông báo nêu đúng tiêu chí bị lệch & 51002 \\
+\hline
+(4) & RB5 & \texttt{GiaVe} bằng \texttt{GiaNiemYet} & 51003 \\
+\hline
+(5) & RB9 & Thời gian đặt của đơn trước thời điểm bắt đầu suất & 51005 \\
+\hline
+(6) & RB8 & Đơn chờ: vé chưa có thời gian in; đơn đã thanh toán: thời gian in nằm trong T phút sau thời gian đặt & 51004 \\
+\hline
+\end{tabularx}
+}
+\captionof{table}{Các bước của trg\_Ve\_RangBuoc}
+\end{center}
+
+Bước (1)--(5) chỉ xét các vé ``đổi nội dung'' (vé mới, hoặc vé bị sửa ở cột khác \texttt{ThoiGianInVe}), được lọc vào bảng biến \texttt{@VeDoi}. Lý do: khi đơn chuyển sang đã thanh toán, \texttt{trg\_DonHang\_TrangThai} cập nhật \texttt{ThoiGianInVe} của vé trong lúc đơn đã mang trạng thái DA\_THANH\_TOAN; nếu bước (1) xét cả trường hợp này, việc thanh toán sẽ tự chặn chính nó. Bước (6) xét mọi vé.
+
+Giới hạn đã biết: danh sách ngày lễ không lưu trong CSDL nên bảng giá loại ngày lễ được chấp nhận mà không kiểm loại ngày; đối tượng khách hàng (người lớn, học sinh sinh viên, trẻ em) không có trong CSDL để đối chiếu nên không kiểm.
+
+\lstinputlisting{code/trg_Ve_RangBuoc.sql}
+
+\subsubsection{Các ràng buộc ngữ nghĩa còn lại}
+
+\canbosung{Trình bày trigger RB3, RB12, trigger tham gia toàn phần và rời nhau, thủ tục sp\_KiemTraToanPhan (mục đích, thao tác DML gây vi phạm, mã lỗi 52101--52501, mã nguồn).}
+
+\canbosung{Trình bày trigger RB6, RB7(b), RB11, RB13 (mục đích, thao tác DML gây vi phạm, mã lỗi 53001--53301, mã nguồn).}
+
+\subsubsection{Kiểm thử}
+
+Mỗi đối tượng có một tệp kiểm thử trong thư mục \texttt{sql/tests}, gồm các câu hợp lệ phải chạy được và các câu vi phạm phải bị chặn đúng mã lỗi. Mọi thay đổi dữ liệu nằm trong giao dịch và được hủy bằng \texttt{ROLLBACK}, nên chạy xong không để lại dữ liệu. Các tệp kiểm thử dưới đây được chạy trên CSDL dựng lại từ \texttt{run\_all.sql} với mọi trigger đã bật:
+
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+{\small
+\begin{tabularx}{\textwidth}{|L{5.6cm}|Y|c|}
+\hline
+\textbf{Tệp kiểm thử} & \textbf{Nội dung} & \textbf{Kết quả} \\
+\hline
+01\_schema\_test.sql & Số bảng, khóa ngoại, chỉ mục lọc; câu hợp lệ; 7 câu vi phạm CHECK, UNIQUE đúng tên ràng buộc & 13/13 \\
+\hline
+02\_helpers\_test.sql & Hai hàm phụ; giờ kết thúc suất qua nửa đêm; tổng tiền với từng loại khuyến mãi & 10/10 \\
+\hline
+trg\_DonHang\_TrangThai\_test.sql & 6 câu hợp lệ (thanh toán, hết hạn, nạp lịch sử); 9 câu vi phạm 51007, 51008 & 16/16 \\
+\hline
+sp\_XuLyDonQuaHan\_test.sql & Dọn đúng đơn quá hạn; ghế và khuyến mãi được trả lại; gọi lặp an toàn & 10/10 \\
+\hline
+trg\_Ve\_RangBuoc\_test.sql & 4 câu hợp lệ; 11 câu vi phạm 51001--51006 & 16/16 \\
+\hline
+04\_tongtien\_test.sql & 16 bước, mỗi bước một thao tác DML làm đổi TongTien (Mục \ref{sec:222}) & 17/17 \\
+\hline
+\end{tabularx}
+}
+\captionof{table}{Kết quả kiểm thử}
+\end{center}
+
+Ví dụ một số dòng kết quả của \texttt{trg\_Ve\_RangBuoc\_test.sql}:
+
+\begin{lstlisting}[style=ketqua]
+PASS A3 thanh toán TDH3: vé có giờ in vé 2026-11-25 17:39:44
+PASS B1 (51001) Vé: mọi vé trong một đơn phải cùng một suất chiếu (đơn TDH2 đã có vé suất TSC1, vé TVE9 lại thuộc suất TSC2)
+PASS B3 (51002) Vé: bảng giá TBG1 không khớp vé TVE7 (loại ghế THUONG nhưng ghế C01 là VIP)
+PASS B9 (51005) Vé: đơn TDH1 đặt lúc 2026-11-25 17:39, không trước giờ bắt đầu suất TSC0 (2026-11-24 19:30) (vé TVE7)
+PASS B10 (51006) Vé: chỉ được thêm hoặc sửa vé của đơn đang CHO_THANH_TOAN (vé TVE7, đơn TDH3 đang là DA_THANH_TOAN)
+\end{lstlisting}
+
+% =====================================================================
+\subsection{Câu 1.2: Dữ liệu mẫu}
+
+\canbosung{Trình bày dữ liệu mẫu: số dòng mỗi bảng (ít nhất 5), nguồn dữ liệu (rạp, phim CGV thật), thứ tự nạp (chi nhánh $\rightarrow$ nhân viên $\rightarrow$ gán quản lý \ldots), cách nạp đơn đã thanh toán bằng cờ NAP\_LICH\_SU, kết quả sp\_KiemTraToanPhan rỗng sau khi nạp; trích đoạn 08\_seed.sql.}
