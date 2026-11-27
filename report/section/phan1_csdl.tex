@@ -298,11 +298,120 @@ Giới hạn đã biết: danh sách ngày lễ không lưu trong CSDL nên bả
 
 \lstinputlisting{code/trg_Ve_RangBuoc.sql}
 
+\subsubsection{Trigger combo và tồn kho: \texttt{trg\_CoMuaCombo\_TonKho}, \texttt{trg\_DonHang\_TruKhoCombo} (RB6)}
+
+\textbf{Ràng buộc.} Combo trong một đơn phải đang được bán tại chi nhánh của suất chiếu trong đơn, số lượng mua không vượt tồn kho của chi nhánh đó, và tồn kho bị trừ khi đơn được thanh toán. Bảng CO\_MUA\_COMBO không lưu chi nhánh, nên chi nhánh của đơn được suy ra từ vé: theo RB1 mọi vé của một đơn cùng một suất chiếu, vì vậy một đơn chỉ thuộc một chi nhánh.
+
+\textbf{Vì sao trừ kho lúc thanh toán.} Đơn chờ thanh toán có thể hết hạn sau T phút; nếu trừ kho ngay khi thêm combo thì phải cộng trả lại khi đơn hết hạn. Lúc thêm combo, trigger chỉ kiểm số lượng không vượt tồn kho hiện có; lúc thanh toán, trigger thứ hai kiểm lại rồi mới trừ. Nếu hai đơn chờ cùng nhắm phần combo cuối cùng thì đơn thanh toán trước được, đơn sau bị chặn.
+
+\textbf{Thao tác DML có thể gây vi phạm:} \texttt{INSERT} CO\_MUA\_COMBO; \texttt{UPDATE} CO\_MUA\_COMBO ở các cột \texttt{SoLuong}, \texttt{MaCombo}, \texttt{MaDonHang}; \texttt{UPDATE} \texttt{TrangThai} của DON\_HANG sang ``đã thanh toán'' (tồn kho có thể đã bị đơn khác dùng hết).
+
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+{\small
+\begin{tabularx}{\textwidth}{|L{3.4cm}|L{1.1cm}|Y|L{1.3cm}|}
+\hline
+\textbf{Trigger} & \textbf{Bước} & \textbf{Kiểm tra / việc tự làm} & \textbf{Mã lỗi} \\
+\hline
+\multirow{4}{3.4cm}{\raggedright trg\_CoMuaCombo\_TonKho (CO\_MUA\_COMBO: AFTER INSERT, UPDATE)} & (1) & Đơn của combo (cả đơn mới và đơn cũ khi chuyển combo) phải đang CHO\_THANH\_TOAN & 53003 \\
+\cline{2-4}
+ & (2) & Đơn phải đã có vé, để xác định được chi nhánh & 53001 \\
+\cline{2-4}
+ & (3) & Combo có trong DUOC\_BAN\_TAI của chi nhánh đó & 53001 \\
+\cline{2-4}
+ & (4) & \texttt{SoLuong} không vượt \texttt{SoLuongTonKho} & 53002 \\
+\hline
+\multirow{3}{3.4cm}{\raggedright trg\_DonHang\_TruKhoCombo (DON\_HANG: AFTER UPDATE \texttt{TrangThai})} & (1) & Combo vẫn còn bán tại chi nhánh & 53001 \\
+\cline{2-4}
+ & (2) & Tổng số lượng cần trừ không vượt tồn kho & 53002 \\
+\cline{2-4}
+ & Tự làm & Trừ \texttt{SoLuongTonKho} theo từng cặp (chi nhánh, combo) & \\
+\hline
+\end{tabularx}
+}
+\captionof{table}{Các bước của hai trigger RB6}
+\end{center}
+
+Một câu \texttt{UPDATE} có thể thanh toán nhiều đơn cùng lúc, nên \texttt{trg\_DonHang\_TruKhoCombo} \emph{cộng} số lượng combo của mọi đơn vừa chuyển trạng thái theo từng cặp (chi nhánh, combo) vào bảng biến \texttt{@Tru}, rồi mới so với tồn kho và trừ một lần. Nếu so từng đơn riêng lẻ, hai đơn mỗi đơn 3 phần sẽ cùng lọt qua khi kho chỉ còn 5. Cờ \texttt{NAP\_LICH\_SU} không ảnh hưởng trigger này: đơn lịch sử trong dữ liệu mẫu vẫn trừ kho bình thường. Dòng đầu \texttt{IF NOT UPDATE(TrangThai) RETURN} giúp trigger không chạy lại mỗi khi các trigger câu 2.2.2 ghi \texttt{TongTien}.
+
+Giới hạn đã biết: xóa combo khỏi đơn không bị kiểm (đề và Hợp đồng chung chỉ yêu cầu bắt \texttt{INSERT}, \texttt{UPDATE}); nếu xóa hết vé rồi thêm vé của chi nhánh khác vào một đơn đã có combo, trigger thứ nhất không chạy lại nhưng trigger trừ kho vẫn kiểm combo có bán tại chi nhánh lúc thanh toán.
+
+\lstinputlisting{code/trg_CoMuaCombo_TonKho.sql}
+\lstinputlisting{code/trg_DonHang_TruKhoCombo.sql}
+
+\subsubsection{Trigger khuyến mãi còn hạn: \texttt{trg\_DonHang\_KhuyenMaiConHan}, \texttt{trg\_KhuyenMai\_ThoiHan} (RB7(b))}
+
+\textbf{Ràng buộc.} RB7 có ba ý: (a) khách chỉ dùng khuyến mãi mình đã nhận, cài bằng khóa ngoại ghép \texttt{FK\_DonHang\_NhanKhuyenMai}; (c) mỗi khuyến mãi dùng cho một đơn còn hiệu lực, cài bằng chỉ mục lọc \texttt{UX\_DonHang\_KhuyenMai}; (b) khuyến mãi phải còn hạn vào ngày đặt đơn, tức \(\texttt{NgayBatDau} \le\) ngày của \texttt{ThoiGianDat} \(\le \texttt{NgayKetThuc}\). Ý (b) cần dữ liệu của hai bảng nên phải dùng trigger, và vi phạm có thể đến từ cả hai phía.
+
+\textbf{Thao tác DML có thể gây vi phạm:} \texttt{INSERT} DON\_HANG có \texttt{MaKhuyenMai}; \texttt{UPDATE} \texttt{MaKhuyenMai} hoặc \texttt{ThoiGianDat} của DON\_HANG; \texttt{UPDATE} \texttt{NgayBatDau}, \texttt{NgayKetThuc} của KHUYEN\_MAI.
+
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+{\small
+\begin{tabularx}{\textwidth}{|L{3.9cm}|L{3.3cm}|Y|L{1.3cm}|}
+\hline
+\textbf{Trigger} & \textbf{Bảng, sự kiện} & \textbf{Kiểm tra} & \textbf{Mã lỗi} \\
+\hline
+trg\_DonHang\_KhuyenMaiConHan & DON\_HANG: AFTER INSERT, UPDATE (\texttt{MaKhuyenMai}, \texttt{ThoiGianDat}) & Đơn mới, hoặc đơn vừa đổi khuyến mãi hay thời gian đặt: ngày đặt nằm trong thời hạn khuyến mãi & 53101 \\
+\hline
+trg\_KhuyenMai\_ThoiHan & KHUYEN\_MAI: AFTER UPDATE (\texttt{NgayBatDau}, \texttt{NgayKetThuc}) & Thời hạn mới vẫn chứa ngày đặt của mọi đơn đang giữ hoặc đã dùng khuyến mãi (CHO\_THANH\_TOAN, DA\_THANH\_TOAN) & 53101 \\
+\hline
+\end{tabularx}
+}
+\captionof{table}{Hai trigger RB7(b)}
+\end{center}
+
+Trigger trên DON\_HANG chỉ xét đơn mới hoặc đơn vừa đổi khuyến mãi hay thời gian đặt (so \texttt{inserted} với \texttt{deleted}). Nhờ vậy, khi một đơn cũ được thanh toán hay được trigger khác ghi \texttt{TongTien}, trigger không chặn nhầm chỉ vì khuyến mãi của đơn nay đã hết hạn. Trigger trên KHUYEN\_MAI xét cả đơn đã thanh toán: RB7(b) là điều kiện tại thời điểm đặt, nếu rút ngắn thời hạn về sau làm một hóa đơn cũ thành ``dùng khuyến mãi khi chưa có hiệu lực'' thì dữ liệu lịch sử bị sai. Đơn hết hạn được bỏ qua vì khuyến mãi đã được trả lại cho khách, giống cách chỉ mục \texttt{UX\_DonHang\_KhuyenMai} bỏ qua đơn HET\_HAN.
+
+\lstinputlisting{code/trg_DonHang_KhuyenMaiConHan.sql}
+\lstinputlisting{code/trg_KhuyenMai_ThoiHan.sql}
+
+\subsubsection{Trigger điều kiện đánh giá phim: \texttt{trg\_DanhGiaPhim\_DieuKien} (RB11)}
+
+\textbf{Ràng buộc.} Khách hàng chỉ được đánh giá một bộ phim khi đã có vé thuộc một đơn \emph{đã thanh toán} của chính mình cho một suất chiếu của phim đó, và ngày đánh giá không sớm hơn ngày chiếu của suất đã mua. Khách mua nhiều suất của cùng phim thì chỉ cần đã qua suất sớm nhất.
+
+\textbf{Thao tác DML có thể gây vi phạm:} \texttt{INSERT} DANH\_GIA\_PHIM; \texttt{UPDATE} DANH\_GIA\_PHIM ở các cột \texttt{MaKhachHang}, \texttt{MaPhim}, \texttt{NgayDanhGia}. Sửa \texttt{SoSao} hay \texttt{NoiDungNhanXet} không ảnh hưởng nên trigger bỏ qua ngay ở dòng đầu.
+
+Trigger dựng bảng biến \texttt{@DaMua}: với mỗi cặp (khách, phim) trong \texttt{inserted}, lấy ngày chiếu sớm nhất trong các suất khách đã mua vé thuộc đơn DA\_THANH\_TOAN (kết DON\_HANG, VE, SUAT\_CHIEU). Sau đó hai bước kiểm dùng chung mã 53201 nhưng thông báo khác nhau để người dùng biết lý do: (1) cặp (khách, phim) không có trong \texttt{@DaMua}, tức chưa mua vé hoặc đơn chưa thanh toán; (2) \texttt{NgayDanhGia} nhỏ hơn ngày chiếu sớm nhất đã mua.
+
+Giới hạn đã biết: chiều ngược lại, xóa vé đã thanh toán làm một đánh giá cũ mất căn cứ, không được chặn ở đây; vé của đơn đã thanh toán là dữ liệu đã chốt và hệ thống không hỗ trợ hủy vé (giả định của BTL1).
+
+\lstinputlisting{code/trg_DanhGiaPhim_DieuKien.sql}
+
+\subsubsection{Trigger nhân viên không trùng ca: \texttt{trg\_DangKyCa\_KhongTrung}, \texttt{trg\_CaTruc\_KhongTrung} (RB13)}
+
+\textbf{Ràng buộc.} Một nhân viên không được đăng ký hai ca trực giao nhau về thời gian trong cùng một ngày. Hai ca $a$, $b$ cùng ngày giao nhau khi
+\[
+a.\texttt{GioBatDau} < b.\texttt{GioKetThuc} \quad\text{và}\quad b.\texttt{GioBatDau} < a.\texttt{GioKetThuc}.
+\]
+Hai ca kề nhau (một ca kết thúc lúc 14:00, ca kia bắt đầu lúc 14:00) không tính là giao. CHECK \texttt{CK\_CaTruc\_Gio} (\(\texttt{GioBatDau} < \texttt{GioKetThuc}\)) bảo đảm ca không qua nửa đêm, nên chỉ cần so trong cùng một ngày.
+
+\textbf{Thao tác DML có thể gây vi phạm:} \texttt{INSERT} DANG\_KY\_CA; \texttt{UPDATE} DANG\_KY\_CA (\texttt{MaCaTruc}, \texttt{MaNhanVien}); \texttt{UPDATE} CA\_TRUC (\texttt{NgayTruc}, \texttt{GioBatDau}, \texttt{GioKetThuc}). Thêm ca trực mới không cần kiểm vì chưa có ai đăng ký.
+
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+{\small
+\begin{tabularx}{\textwidth}{|L{3.9cm}|L{3.3cm}|Y|L{1.3cm}|}
+\hline
+\textbf{Trigger} & \textbf{Bảng, sự kiện} & \textbf{Kiểm tra} & \textbf{Mã lỗi} \\
+\hline
+trg\_DangKyCa\_KhongTrung & DANG\_KY\_CA: AFTER INSERT, UPDATE & Ca vừa đăng ký không giao với ca khác của cùng nhân viên & 53301 \\
+\hline
+trg\_CaTruc\_KhongTrung & CA\_TRUC: AFTER UPDATE (ngày, giờ) & Ca vừa đổi giờ không làm một nhân viên đã đăng ký ca đó trùng với ca khác của họ & 53301 \\
+\hline
+\end{tabularx}
+}
+\captionof{table}{Hai trigger RB13}
+\end{center}
+
+Trong trigger AFTER, bảng DANG\_KY\_CA (hoặc CA\_TRUC) đã mang dữ liệu mới, nên một câu \texttt{INSERT} nhiều dòng đăng ký hai ca giao nhau cho cùng một người, hay một câu \texttt{UPDATE} đổi giờ nhiều ca một lúc, đều được bắt khi kết \texttt{inserted} với bảng thật. Đây cũng là công thức giao nhau mà trigger RB4 dùng cho suất chiếu (câu 2.2.1).
+
+\lstinputlisting{code/trg_DangKyCa_KhongTrung.sql}
+\lstinputlisting{code/trg_CaTruc_KhongTrung.sql}
+
 \subsubsection{Các ràng buộc ngữ nghĩa còn lại}
 
 \canbosung{Trình bày trigger RB3, RB12, trigger tham gia toàn phần và rời nhau, thủ tục sp\_KiemTraToanPhan (mục đích, thao tác DML gây vi phạm, mã lỗi 52101--52501, mã nguồn).}
-
-\canbosung{Trình bày trigger RB6, RB7(b), RB11, RB13 (mục đích, thao tác DML gây vi phạm, mã lỗi 53001--53301, mã nguồn).}
 
 \subsubsection{Kiểm thử}
 
@@ -327,6 +436,16 @@ trg\_Ve\_RangBuoc\_test.sql & 4 câu hợp lệ; 11 câu vi phạm 51001--51006 
 \hline
 04\_tongtien\_test.sql & 16 bước, mỗi bước một thao tác DML làm đổi TongTien (Mục \ref{sec:222}) & 17/17 \\
 \hline
+RB6\_combo\_test.sql & 3 câu hợp lệ (thêm combo, thanh toán trừ kho, đơn không có combo); 6 câu vi phạm 53001--53003, gồm một câu thanh toán hai đơn cùng lúc vượt tồn kho & 9/9 \\
+\hline
+RB7b\_khuyenmai\_test.sql & 4 câu hợp lệ; 6 câu vi phạm 53101 từ cả hai phía (đơn hàng, thời hạn khuyến mãi) & 10/10 \\
+\hline
+RB11\_danhgia\_test.sql & 3 câu hợp lệ (kể cả đánh giá đúng ngày chiếu); 5 câu vi phạm 53201 & 8/8 \\
+\hline
+RB13\_catruc\_test.sql & 3 câu hợp lệ (kể cả hai ca kề nhau); 5 câu vi phạm 53301 từ cả DANG\_KY\_CA và CA\_TRUC & 8/8 \\
+\hline
+test\_cau\_2\_3.sql & 7 trường hợp của hai thủ tục câu 2.3 & 7/7 \\
+\hline
 \end{tabularx}
 }
 \captionof{table}{Kết quả kiểm thử}
@@ -345,4 +464,179 @@ PASS B10 (51006) Vé: chỉ được thêm hoặc sửa vé của đơn đang CH
 % =====================================================================
 \subsection{Câu 1.2: Dữ liệu mẫu}
 
-\canbosung{Trình bày dữ liệu mẫu: số dòng mỗi bảng (ít nhất 5), nguồn dữ liệu (rạp, phim CGV thật), thứ tự nạp (chi nhánh $\rightarrow$ nhân viên $\rightarrow$ gán quản lý \ldots), cách nạp đơn đã thanh toán bằng cờ NAP\_LICH\_SU, kết quả sp\_KiemTraToanPhan rỗng sau khi nạp; trích đoạn 08\_seed.sql.}
+Dữ liệu mẫu nằm trong tệp \texttt{08\_seed.sql}, được \texttt{run\_all.sql} nạp \emph{sau} khi mọi ràng buộc khai báo và trigger đã bật. Vì vậy việc nạp chạy hết không lỗi cũng là bằng chứng dữ liệu mẫu thỏa toàn bộ ràng buộc của câu 1.1. Tệp chỉ nạp vào CSDL trống: nếu bảng CHI\_NHANH đã có dữ liệu, tệp in thông báo và bỏ qua phần còn lại (\texttt{SET NOEXEC ON}); muốn nạp lại thì dựng lại CSDL bằng \texttt{run\_all.sql}.
+
+\subsubsection{Số lượng và nguồn dữ liệu}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.2}
+{\small
+\begin{longtable}{|L{3.6cm}|r|L{9.4cm}|}
+\hline
+\textbf{Bảng} & \textbf{Số dòng} & \textbf{Nội dung} \\
+\hline
+\endfirsthead
+\hline
+\textbf{Bảng} & \textbf{Số dòng} & \textbf{Nội dung} \\
+\hline
+\endhead
+CHI\_NHANH & 5 & CN01--CN05: năm cụm rạp CGV tại TP.HCM (Vincom Đồng Khởi, Crescent Mall, Landmark 81, Sư Vạn Hạnh, Hùng Vương Plaza), mỗi chi nhánh có người quản lý \\
+\hline
+SDT\_CHI\_NHANH & 6 & Mỗi chi nhánh một số, CN01 có hai số \\
+\hline
+NGUOI\_DUNG & 16 & ND001--ND016; mật khẩu lưu chuỗi băm SHA-256 \\
+\hline
+NHAN\_VIEN & 10 & ND001--ND005 quản lý CN01--CN05 (không có cấp trên); ND006--ND010 có cấp trên là quản lý chi nhánh của mình \\
+\hline
+KHACH\_HANG & 6 & ND011--ND016 \\
+\hline
+THE\_THANH\_VIEN & 5 & TV001--TV005 cho ND011--ND015; ND016 không có thẻ \\
+\hline
+CA\_TRUC & 6 & CA01--CA06 trong hai ngày; CA01 và CA02 giao giờ nhau \\
+\hline
+DANG\_KY\_CA & 18 & Nhân viên nào và ca nào cũng có ít nhất một đăng ký \\
+\hline
+PHONG\_CHIEU & 15 & P01--P03 mỗi chi nhánh: P01, P02 là 2D, P03 là 3D; riêng CN03-P01 là IMAX \\
+\hline
+GHE & 270 & Mỗi phòng 18 ghế A01--C06: hàng A, B thường, hàng C VIP, riêng C05--C06 của P03 là sweetbox \\
+\hline
+COMBO & 5 & CB01--CB05 (loại đơn, đôi, nhóm) \\
+\hline
+DUOC\_BAN\_TAI & 17 & Chi nhánh nào cũng bán CB01, CB02; combo nào cũng bán ở ít nhất một nơi \\
+\hline
+BO\_PHIM & 8 & PH001--PH008: phim thật (Mai, Lật Mặt 7, Dune: Phần Hai, Những Mảnh Ghép Cảm Xúc 2, Avatar: Dòng Chảy Của Nước, Đào Phở và Piano, Oppenheimer, Avengers: Doomsday); PH008 là phim sắp chiếu \\
+\hline
+THE\_LOAI\_PHIM, DAO\_DIEN\_PHIM, DIEN\_VIEN\_PHIM & 16, 9, 16 & Thể loại, đạo diễn, diễn viên chính theo phim thật \\
+\hline
+DINH\_DANG\_PHIM & 15 & Định dạng mỗi phim được phát hành \\
+\hline
+SUAT\_CHIEU & 20 & SC0001--SC0011 đã chiếu trong năm 2026; SC0012--SC0020 sắp chiếu trong 7 ngày tới \\
+\hline
+BANG\_GIA & 81 & 3 định dạng $\times$ 3 loại ghế $\times$ 3 loại ngày $\times$ 3 đối tượng, mã BG001--BG081 \\
+\hline
+KHUYEN\_MAI & 6 & KM001--KM004 là voucher (phần trăm, số tiền cố định), KM005--KM006 là thẻ quà tặng \\
+\hline
+NHAN\_KHUYEN\_MAI & 8 & Khuyến mãi các khách đã nhận \\
+\hline
+DON\_HANG & 23 & 21 đơn đã thanh toán, 2 đơn hết hạn \\
+\hline
+VE & 60 & Vé của các đơn đã thanh toán (vé của đơn hết hạn đã bị xóa) \\
+\hline
+CO\_MUA\_COMBO & 13 & Combo mua kèm, đúng chi nhánh của suất chiếu \\
+\hline
+DANH\_GIA\_PHIM & 7 & Chỉ cho phim khách đã mua vé, sau ngày chiếu \\
+\hline
+\end{longtable}
+\captionof{table}{Số dòng dữ liệu mẫu của 25 bảng}
+}
+\end{center}
+
+Tên rạp, địa chỉ, tên phim, đạo diễn, diễn viên, thể loại lấy theo thông tin thật để dữ liệu có ý nghĩa; ngày khởi chiếu được đặt trong năm 2026 cho khớp với các suất chiếu mẫu. Thông tin cá nhân của người dùng (họ tên, số điện thoại, email, CCCD) là dữ liệu giả lập. Bảng giá được sinh bằng \texttt{CROSS JOIN} bốn tiêu chí theo công thức: giá gốc theo định dạng (2D 75.000, 3D 95.000, IMAX 140.000 đồng), cộng phụ thu ghế (VIP 15.000, sweetbox 40.000), cộng phụ thu ngày (cuối tuần 10.000, ngày lễ 20.000), trừ ưu đãi đối tượng (học sinh sinh viên 15.000, trẻ em 25.000). Ghế cũng được sinh bằng \texttt{CROSS JOIN} phòng $\times$ hàng $\times$ số ghế.
+
+\subsubsection{Thứ tự nạp}
+
+Thứ tự nạp đi từ bảng cha tới bảng con và xử lý hai chỗ đặc biệt của lược đồ:
+
+\begin{enumerate}
+    \item CHI\_NHANH với \texttt{MaNVQuanLy} để rỗng, rồi SDT\_CHI\_NHANH.
+    \item NGUOI\_DUNG; năm nhân viên quản lý (chưa có cấp trên); \texttt{UPDATE} CHI\_NHANH gán người quản lý và ngày nhận chức; năm nhân viên còn lại (cấp trên là quản lý chi nhánh mình); KHACH\_HANG; THE\_THANH\_VIEN. CHI\_NHANH và NHAN\_VIEN tham chiếu vòng qua nhau mà SQL Server không có ràng buộc trì hoãn, nên chi nhánh phải được tạo trước với người quản lý rỗng tạm thời (Mục \ref{sec:rb}).
+    \item CA\_TRUC, DANG\_KY\_CA.
+    \item PHONG\_CHIEU, GHE.
+    \item COMBO, DUOC\_BAN\_TAI.
+    \item BO\_PHIM và 4 bảng đa trị, SUAT\_CHIEU, BANG\_GIA.
+    \item KHUYEN\_MAI, NHAN\_KHUYEN\_MAI.
+    \item Đơn đã thanh toán trong quá khứ (cờ \texttt{NAP\_LICH\_SU}, xem dưới).
+    \item Đơn hết hạn mẫu, rồi gọi \texttt{sp\_XuLyDonQuaHan}; ba đơn thanh toán ngay lúc nạp cho các suất sắp chiếu.
+    \item DANH\_GIA\_PHIM.
+    \item Kiểm tra: \texttt{sp\_KiemTraToanPhan}, số dòng mỗi bảng, chi tiêu năm 2026 theo khách.
+\end{enumerate}
+
+\textbf{Đơn hàng đi đúng vòng đời.} Mọi đơn mẫu được nạp như một giao dịch thật: tạo đơn ở trạng thái chờ thanh toán với thời gian đặt trước giờ chiếu, thêm vé, thêm combo, rồi chuyển sang đã thanh toán. \texttt{TongTien} vì vậy do các trigger câu 2.2.2 tự tính, tồn kho combo do trigger RB6 tự trừ, giờ in vé do \texttt{trg\_DonHang\_TrangThai} tự gán. Giá vé không viết tay mà lấy từ BANG\_GIA theo loại ghế, định dạng, loại ngày của suất và đối tượng khách, nên luôn khớp RB5; sau mỗi lần thêm vé, tệp đếm lại số vé và báo lỗi nếu thiếu (sai mã ghế hay mã suất):
+
+\begin{lstlisting}
+INSERT dbo.VE (MaVe, GiaVe, MaSuatChieu, MaChiNhanh, MaPhong, SoGhe, MaDonHang, MaBangGia)
+SELECT x.MaVe, bg.GiaNiemYet, sc.MaSuatChieu, sc.MaChiNhanh, sc.MaPhong, x.SoGhe, x.MaDonHang, bg.MaBangGia
+FROM (VALUES
+    ('VE00001', 'DH0001', 'SC0001', 'C01', 'NGUOI_LON'),
+    -- ...
+    ('VE00054', 'DH0018', 'SC0004', 'A05', 'NGUOI_LON')
+) AS x (MaVe, MaDonHang, MaSuatChieu, SoGhe, DoiTuong)
+JOIN dbo.SUAT_CHIEU AS sc ON sc.MaSuatChieu = x.MaSuatChieu
+JOIN dbo.GHE        AS g  ON g.MaChiNhanh = sc.MaChiNhanh AND g.MaPhong = sc.MaPhong AND g.SoGhe = x.SoGhe
+JOIN dbo.BANG_GIA   AS bg ON bg.LoaiGhe = g.LoaiGhe AND bg.DinhDangChieu = sc.DinhDangChieu
+                         AND bg.DoiTuongKhachHang = x.DoiTuong AND bg.LoaiNgay = dbo.fn_LoaiNgay(sc.NgayChieu);
+\end{lstlisting}
+
+\textbf{Cờ nạp lịch sử.} Quy tắc ``chỉ thanh toán trong T phút kể từ khi đặt'' (RB8) so với thời điểm hiện tại, nên không thể nạp bình thường một đơn đã thanh toán từ nhiều tháng trước. Bước 8 bật cờ phiên \texttt{NAP\_LICH\_SU} ngay trước câu \texttt{UPDATE} thanh toán và tắt ngay sau đó. Chỉ \texttt{trg\_DonHang\_TrangThai} đọc cờ này: khi cờ bật, trigger bỏ qua việc so với giờ hiện tại và gán giờ in vé bằng thời gian đặt cộng 5 phút; mọi kiểm tra khác (vé đúng giá, đặt trước giờ chiếu, combo đúng chi nhánh, khuyến mãi còn hạn \ldots) vẫn chạy bình thường.
+
+\begin{lstlisting}
+EXEC sp_set_session_context @key = N'NAP_LICH_SU', @value = 1;
+UPDATE dh
+SET dh.TrangThai = 'DA_THANH_TOAN', dh.PhuongThucThanhToan = x.PT
+FROM dbo.DON_HANG AS dh
+JOIN (VALUES ('DH0001', 'THE'), ('DH0002', 'MOMO'), /* ... */ ('DH0018', 'TIEN_MAT')) AS x (MaDonHang, PT)
+  ON x.MaDonHang = dh.MaDonHang;
+EXEC sp_set_session_context @key = N'NAP_LICH_SU', @value = 0;
+\end{lstlisting}
+
+\textbf{Ngày tháng.} Suất đã chiếu và đơn trong quá khứ dùng ngày cố định trải trong năm 2026, để thống kê doanh thu (câu 2.3) và hạng thành viên (câu 2.4) có số liệu. Suất sắp chiếu SC0012--SC0020 được tính theo ngày chạy tệp (từ ngày mai tới 7 ngày sau), để lúc demo luôn có suất tương lai cho màn hình tra cứu, sơ đồ ghế và hàm gợi ý ghế; vì vậy CSDL được dựng lại bằng \texttt{run\_all.sql} ngay trước buổi demo.
+
+\subsubsection{Các tình huống dựng sẵn cho demo}
+
+Dữ liệu được chọn để mỗi ràng buộc và mỗi câu của Phần 2 có sẵn một tình huống minh họa (câu lệnh demo trong \texttt{99\_demo.sql}):
+
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+{\small
+\begin{tabularx}{\textwidth}{|Y|L{4.2cm}|}
+\hline
+\textbf{Tình huống trong dữ liệu mẫu} & \textbf{Dùng để minh họa} \\
+\hline
+ND011 có 8 đơn đã thanh toán trong năm 2026, tổng trên 4.000.000 đồng; ND012 có 4 đơn, trên 1.000.000 đồng; các khách còn lại dưới 1.000.000 đồng & fn\_HangThanhVien: VVIP, VIP, thường \\
+\hline
+SC0012 (19:00--21:11) và SC0013 (21:30--00:30 hôm sau) cùng phòng CN01-P01 & RB4, câu 2.2.1 \\
+\hline
+SC0012 đã bán ghế A03, A04, B01--B03 & Sơ đồ ghế, fn\_GoiYGheLienTiep \\
+\hline
+PH008 khởi chiếu 18/12/2026 & RB3, sp\_SuatChieu\_Them \\
+\hline
+Combo CB04 ở CN05 chỉ còn 2 phần & RB6 \\
+\hline
+KM003 đã hết hạn nhưng ND015 vẫn đang giữ; KM004 còn hạn, ND014 đang giữ & RB7(b) \\
+\hline
+Đơn DH0019 có KM001 đã hết hạn nên ND016 dùng lại được KM001; ND012 đã dùng KM001 ở DH0011 & RB7(c), RB8 \\
+\hline
+CA01 (08:00--14:00) và CA02 (13:00--19:00) giao giờ, không nhân viên nào đăng ký cả hai & RB13 \\
+\hline
+Đơn đã thanh toán trải từ tháng 1 tới tháng 11, ở cả 5 chi nhánh và 7 phim & sp\_ThongKeDoanhThuPhim \\
+\hline
+\end{tabularx}
+}
+\captionof{table}{Tình huống dựng sẵn trong dữ liệu mẫu}
+\end{center}
+
+\subsubsection{Kiểm tra sau khi nạp}
+
+Bước 11 của tệp gọi \texttt{sp\_KiemTraToanPhan}, liệt kê các vi phạm ràng buộc tham gia toàn phần và chuyên biệt hóa (chi nhánh thiếu phòng, phòng thiếu ghế, người dùng không thuộc lớp con nào \ldots); kết quả rỗng nghĩa là dữ liệu hợp lệ. Tệp cũng in số dòng của 25 bảng (bảng ít nhất có 5 dòng) và chi tiêu năm 2026 của từng khách để đối chiếu với hạng thành viên. Kết quả một lần chạy:
+
+\begin{lstlisting}[style=ketqua]
+08_seed: bước 1 - chi nhánh
+...
+08_seed: bước 11 - kiểm tra
+LoaiRangBuoc   MaDoiTuong   MoTa                (0 dòng)
+
+MaKhachHang SoDonDaThanhToan TongChiTieu HangMongDoi
+----------- ---------------- ----------- -----------
+ND011                      8     4595650 VVIP
+ND012                      4     1468100 VIP
+ND013                      3      849000 THUONG
+ND014                      2      445000 THUONG
+ND015                      3      813000 THUONG
+ND016                      1       85000 THUONG
+
+08_seed.sql: xong
+\end{lstlisting}
+
+Chi tiêu của ND012, ND013, ND015 có thể lệch vài chục nghìn đồng giữa các lần chạy, vì các đơn mua vé suất sắp chiếu tính giá theo ngày chiếu (ngày thường hay cuối tuần) mà ngày đó phụ thuộc ngày chạy tệp; hạng thành viên không đổi.
+
+\canbosung{Chạy lại khi \texttt{sp\_KiemTraToanPhan} và các trigger RB3, RB12, toàn phần, rời nhau của Người 2 đã có, để xác nhận kết quả kiểm tra vẫn rỗng.}
