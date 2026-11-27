@@ -1,0 +1,46 @@
+{# Macro dùng chung cho các trang khách hàng #}
+{% macro poster(film, size='md') %}
+  {% set p = film_poster(film.MaPhim, film.TenPhim) %}
+  {% if p.has_image %}
+    <img class="film-poster film-poster-{{ size }}" src="{{ url_for('static', filename=p.filename) }}" alt="Poster phim {{ film.TenPhim }}">
+  {% else %}
+    <div class="film-poster film-poster-{{ size }}" style="background-color: {{ p.color }};" role="img" aria-label="Poster phim {{ film.TenPhim }}">
+      <span class="film-poster-abbr">{{ p.abbr }}</span>
+    </div>
+  {% endif %}
+{% endmacro %}
+
+{% macro rated(code) %}
+  <span class="rated-badge rated-{{ code|lower }}" title="Phân loại độ tuổi {{ code }}">{{ code }}</span>
+{% endmacro %}
+
+{% macro day_strip(days, endpoint, ma) %}
+  <div class="day-strip" role="group" aria-label="Chọn ngày chiếu">
+    {% for d in days %}
+    <a class="day-pill{% if d.active %} is-active{% endif %}{% if not d.has_shows %} is-empty{% endif %}"
+       href="{{ url_for(endpoint, ma=ma, ngay=d.iso) }}"{% if d.active %} aria-current="date"{% endif %}>
+      <span class="day-pill-dow">{{ d.thu }}</span>
+      <strong class="day-pill-date">{{ d.ngay }}</strong>
+    </a>
+    {% endfor %}
+  </div>
+{% endmacro %}
+
+{% macro showtime_button(s) %}
+  {% set sold_out = s.GheTrong == 0 %}
+  {% if sold_out %}
+  <span class="showtime-pill is-sold-out" aria-disabled="true">
+    <span class="showtime-pill-time">{{ s.KhungGioChieu.strftime('%H:%M') }}</span>
+    <span class="showtime-pill-meta">Hết ghế</span>
+  </span>
+  {% else %}
+  <a class="showtime-pill" href="{{ url_for('book_showtime', ma=s.MaSuatChieu) }}"
+     aria-label="Đặt vé suất {{ s.KhungGioChieu.strftime('%H:%M') }}, {{ s.DinhDangChieu }}, {{ dub_label(s.LongTieng)|lower }}, còn {{ s.GheTrong }} ghế">
+    <span class="showtime-pill-time">{{ s.KhungGioChieu.strftime('%H:%M') }}</span>
+    <span class="showtime-pill-meta">
+      <span class="format-chip fmt-{{ s.DinhDangChieu|lower }}">{{ s.DinhDangChieu }}</span>
+      {{ dub_label(s.LongTieng) }}, còn {{ s.GheTrong }} ghế
+    </span>
+  </a>
+  {% endif %}
+{% endmacro %}

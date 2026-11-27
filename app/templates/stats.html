@@ -114,10 +114,18 @@
     {% elif revenue_rows %}
       <section class="surface-panel ranking-panel" aria-label="Bảng xếp hạng doanh thu theo phim">
         {% for row in revenue_rows %}
-          <div class="ranking-row">
-            <div class="ranking-rank {% if loop.first and row.DoanhThuVe > 0 %}is-top{% endif %}">
+          {% set is_top = loop.first and row.DoanhThuVe > 0 %}
+          {% set poster = film_poster(row.MaPhim, row.TenPhim) %}
+          <div class="ranking-row{% if is_top %} is-top{% endif %}">
+            <div class="ranking-rank {% if is_top %}is-top{% endif %}">
               {{ loop.index }}
             </div>
+
+            {% if poster.has_image %}
+            <img class="ranking-poster" src="{{ url_for('static', filename=poster.filename) }}" alt="Poster phim {{ row.TenPhim }}">
+            {% else %}
+            <div class="ranking-poster" style="background-color: {{ poster.color }};" role="img" aria-label="Poster phim {{ row.TenPhim }}">{{ poster.abbr }}</div>
+            {% endif %}
 
             <div>
               <h2 class="ranking-film-title">{{ row.TenPhim }}</h2>
@@ -215,10 +223,11 @@
           </button>
         </form>
 
-        <div class="suggest-result-box"
+        <div class="suggest-result-box ticket-stub"
              role="{{ 'alert' if suggestion and suggestion.kind in ('error', 'stale') else 'status' }}"
              aria-live="polite">
-          <div class="suggest-result-label">Gợi ý</div>
+          <div class="ticket-main">
+          <div class="suggest-result-label">Ghế gợi ý</div>
           {% if suggestion %}
             {% if suggestion.kind == 'found' %}
               {% set display_code = raw_suggest_text or (suggestion.title|replace('Gợi ý: ', '')) %}
@@ -240,6 +249,16 @@
           {% else %}
             <div class="suggest-result-code">—</div>
             <p class="suggest-result-desc">Chọn suất chiếu và bấm Gợi ý ghế để tìm dãy trống.</p>
+          {% endif %}
+          </div>
+          {% if selected_row %}
+          <div class="ticket-perforation" aria-hidden="true"></div>
+          <dl class="ticket-details">
+            <div><dt>Phim</dt><dd>{{ selected_row.TenPhim }}</dd></div>
+            <div><dt>Suất</dt><dd>{{ selected_row.KhungGioChieu.strftime('%H:%M') }}, {{ selected_row.NgayChieu.strftime('%d/%m') }}</dd></div>
+            <div><dt>Rạp</dt><dd>{{ selected_row.TenRap|replace('CGV ', '') }}</dd></div>
+            <div><dt>Phòng</dt><dd>{{ selected_row.MaPhong }}{% if selected_row.LoaiPhong %}, {{ selected_row.LoaiPhong }}{% endif %}</dd></div>
+          </dl>
           {% endif %}
         </div>
 
@@ -279,10 +298,11 @@
           </div>
 
           <div class="hall-rows" role="group" aria-label="Lưới ghế theo hàng">
+            {% set lit = namespace(k=0) %}
             {% for r in seat_rows %}
               {% set total_in_row = r.seats|length %}
               {% set aisle_pos = (total_in_row + 1) // 2 if total_in_row >= 4 else 0 %}
-              <div class="hall-row">
+              <div class="hall-row" style="--ri: {{ [loop.index0, 8]|min }};">
                 <span class="hall-row-letter" aria-hidden="true">{{ r.row }}</span>
                 <div class="hall-row-seats">
                   {% for seat in r.seats %}
@@ -291,6 +311,7 @@
                     {% set seat_num = seat.code[1:]|int %}
                     <span class="seat-unit {{ state_cls }}{% if aisle_pos and loop.index == aisle_pos %} has-aisle-after{% endif %}"
                           data-seat-code="{{ seat.code }}"
+                          {% if seat.is_suggested %}style="--k: {{ lit.k }};"{% set lit.k = lit.k + 1 %}{% endif %}
                           aria-label="Ghế {{ seat.code }}, {{ aria_state }}">
                       {{ seat_num }}
                     </span>

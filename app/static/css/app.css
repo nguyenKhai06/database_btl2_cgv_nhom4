@@ -259,7 +259,14 @@ summary:focus-visible,
   cursor: pointer;
 }
 
-.btn-cgv-danger-outline:hover {
+.btn-cgv-danger-outline:disabled {
+  border-color: var(--border-color);
+  color: #8E99AB;
+  background-color: var(--line-subtle);
+  cursor: not-allowed;
+}
+
+.btn-cgv-danger-outline:hover:not(:disabled) {
   background-color: #FDF2F1;
   border-color: #D46A63;
   color: #961008;
@@ -914,6 +921,14 @@ summary:focus-visible,
   );
 }
 
+.timeline-track.is-readonly {
+  cursor: default;
+}
+
+.detail-actions [hidden] {
+  display: none !important;
+}
+
 .timeline-track:hover {
   background-color: rgba(24, 32, 47, 0.015);
 }
@@ -953,6 +968,40 @@ summary:focus-visible,
 .showtime-block.is-selected {
   box-shadow: 0 0 0 2px #FFFFFF, 0 0 0 4px var(--cgv-red) !important;
   z-index: 5;
+}
+
+/* Mức lấp đầy, suất đã chiếu xong và suất đang chiếu */
+.st-fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 5px;
+  background-color: rgba(0, 0, 0, 0.22);
+}
+
+.st-fill > span {
+  display: block;
+  height: 100%;
+  background-color: currentColor;
+  opacity: 0.85;
+  border-radius: 0 3px 0 0;
+}
+
+.showtime-block.is-past {
+  opacity: 0.55;
+  filter: saturate(0.35);
+}
+
+.showtime-block.is-past:hover,
+.showtime-block.is-past:focus-visible,
+.showtime-block.is-past.is-selected {
+  opacity: 1;
+  filter: none;
+}
+
+.showtime-block.is-live {
+  box-shadow: 0 0 0 2px #FFFFFF, 0 0 18px 4px rgba(231, 26, 15, 0.45);
 }
 
 .st-film {
@@ -1909,6 +1958,781 @@ summary:focus-visible,
 
 .seat-unit.has-aisle-after {
   margin-right: 28px;
+}
+
+/* Tìm ghế: phối cảnh phòng chiếu, ánh sáng màn hình, ghế gợi ý sáng lần lượt, cuống vé */
+.seat-hall-card {
+  position: relative;
+  isolation: isolate;
+}
+
+.seat-hall-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 10% auto;
+  height: 320px;
+  background: radial-gradient(ellipse at 50% 0%, rgba(120, 150, 210, 0.22), rgba(120, 150, 210, 0) 70%);
+  pointer-events: none;
+  z-index: -1;
+}
+
+.hall-row .hall-row-seats {
+  gap: calc(6px + var(--ri, 0) * 1px);
+}
+
+.hall-row .seat-unit {
+  width: calc(38px + var(--ri, 0) * 2px);
+  height: calc(34px + var(--ri, 0) * 1px);
+}
+
+.hall-row .seat-unit.has-aisle-after {
+  margin-right: calc(24px + var(--ri, 0) * 3px);
+}
+
+.seat-unit.is-suggested {
+  box-shadow: 0 0 0 3px rgba(231, 26, 15, 0.18), 0 6px 16px rgba(231, 26, 15, 0.45) !important;
+  animation: seat-lit 0.45s cubic-bezier(0.2, 0.8, 0.3, 1.2) both;
+  animation-delay: calc(var(--k, 0) * 0.12s);
+}
+
+@keyframes seat-lit {
+  0% { transform: translateY(6px) scale(0.7); opacity: 0; }
+  60% { transform: translateY(-3px) scale(1.08); opacity: 1; }
+  100% { transform: none; opacity: 1; }
+}
+
+.ticket-stub {
+  position: relative;
+  padding: 0;
+}
+
+.ticket-main {
+  padding: 20px 24px 18px;
+}
+
+.ticket-perforation {
+  position: relative;
+  margin: 0 22px;
+  border-top: 2px dashed #3A4558;
+}
+
+.ticket-perforation::before,
+.ticket-perforation::after {
+  content: "";
+  position: absolute;
+  top: -13px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background-color: var(--bg-page);
+}
+
+.ticket-perforation::before { left: -34px; }
+.ticket-perforation::after { right: -34px; }
+
+.ticket-details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+  margin: 0;
+  padding: 16px 24px 20px;
+  font-size: 14px;
+}
+
+.ticket-details dt {
+  font-weight: 400;
+  color: #8E99AB;
+}
+
+.ticket-details dd {
+  margin: 2px 0 0;
+  font-weight: 700;
+  color: #FFFFFF;
+}
+
+/* Doanh thu: poster phim và hạng 1 kiểu bảng đèn phòng vé */
+.ranking-panel .ranking-row {
+  grid-template-columns: 52px auto minmax(0, 1fr) auto;
+}
+
+.ranking-poster {
+  width: 48px;
+  height: 72px;
+  border-radius: 6px;
+  object-fit: cover;
+  display: flex;
+  align-items: flex-end;
+  padding: 6px;
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 13px;
+  font-weight: 800;
+  box-shadow: 0 4px 10px rgba(24, 32, 47, 0.18);
+}
+
+.ranking-row.is-top {
+  margin: 12px 12px 8px;
+  padding: 26px 28px;
+  border-bottom: 0;
+  border-radius: 12px;
+  background-color: var(--text-main);
+  color: #FFFFFF;
+  outline: 3px dotted #FFC94D;
+  outline-offset: -9px;
+}
+
+.ranking-row.is-top .ranking-rank { font-size: 64px; color: #FFC94D; }
+.ranking-row.is-top .ranking-poster { width: 72px; height: 108px; font-size: 20px; }
+.ranking-row.is-top .ranking-film-title { font-size: 26px; color: #FFFFFF; }
+.ranking-row.is-top .ranking-film-meta,
+.ranking-row.is-top .ranking-tickets { color: #B9C2D0; }
+.ranking-row.is-top .ranking-money { font-size: 34px; color: #FFFFFF; }
+.ranking-row.is-top .ranking-bar-track { background-color: #2E3A4F; }
+
+@media (max-width: 720px) {
+  .ranking-panel .ranking-row { grid-template-columns: 40px auto minmax(0, 1fr); }
+  .ranking-row.is-top { margin: 8px; padding: 20px 18px; }
+  .ranking-row.is-top .ranking-rank { font-size: 44px; }
+  .ranking-row.is-top .ranking-poster { width: 48px; height: 72px; font-size: 13px; }
+  .ranking-row.is-top .ranking-film-title { font-size: 19px; }
+  .ranking-row.is-top .ranking-money { font-size: 21px; }
+  .ranking-panel .ranking-row .ranking-numbers { grid-column: 3; }
+}
+
+/* Header: người dùng đang đăng nhập */
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.user-chip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #FFFFFF;
+}
+
+.user-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background-color: #2E3A4F;
+  color: #FFFFFF;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 14px;
+}
+
+.user-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+
+.user-name {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.user-role {
+  font-size: 12px;
+  color: #B9C2D0;
+}
+
+.user-logout { margin: 0; }
+
+.btn-logout {
+  border: 1px solid #3A4558;
+  background: transparent;
+  color: #D7DDE6;
+  border-radius: var(--radius-control);
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  min-height: 34px;
+}
+
+.btn-logout:hover { border-color: #B9C2D0; color: #FFFFFF; }
+
+/* Trang đăng nhập */
+.login-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(320px, 420px);
+  gap: 32px;
+  align-items: stretch;
+  min-height: calc(100vh - 160px);
+  padding-top: 8px;
+}
+
+.login-intro {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  background-color: var(--text-main);
+  color: #FFFFFF;
+  border-radius: var(--radius-panel);
+  padding: 48px 48px 40px;
+  display: flex;
+  flex-direction: column;
+}
+
+.login-intro::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 55% 40% at 50% 72%, rgba(120, 150, 210, 0.2), rgba(120, 150, 210, 0) 100%);
+  z-index: -1;
+}
+
+.login-kicker {
+  color: #B9C2D0;
+  font-size: 14px;
+  margin: 0 0 12px;
+}
+
+.login-headline {
+  font-size: 40px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  margin: 0 0 14px;
+  max-width: 16ch;
+}
+
+.login-lead {
+  color: #D7DDE6;
+  font-size: 16px;
+  max-width: 46ch;
+  margin: 0;
+}
+
+.login-hall {
+  margin-top: auto;
+  padding-top: 48px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.login-screen {
+  width: min(420px, 80%);
+  height: 18px;
+  border-top: 4px solid #D7DDE6;
+  border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+  margin-bottom: 10px;
+}
+
+.login-hall-row {
+  display: flex;
+  gap: 8px;
+}
+
+.login-seat {
+  width: 26px;
+  height: 22px;
+  border-radius: 6px 6px 3px 3px;
+  border: 1.5px solid #4A5670;
+}
+
+.login-seat.is-sold {
+  background-color: #39445A;
+  border-color: #39445A;
+}
+
+.login-seat.is-lit {
+  background-color: var(--cgv-red);
+  border-color: var(--cgv-red);
+  box-shadow: 0 4px 14px rgba(231, 26, 15, 0.5);
+  animation: seat-lit 0.45s cubic-bezier(0.2, 0.8, 0.3, 1.2) both;
+  animation-delay: calc(0.4s + var(--k, 0) * 0.12s);
+}
+
+.login-aisle { width: 18px; }
+
+.login-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-panel);
+  padding: 40px 36px;
+  align-self: center;
+}
+
+.login-title {
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  margin: 0 0 4px;
+}
+
+.login-sub {
+  color: var(--text-muted);
+  margin: 0 0 24px;
+}
+
+.login-error { margin: 0 0 18px; }
+
+.password-field {
+  position: relative;
+}
+
+.password-field .form-control {
+  padding-right: 72px;
+}
+
+.password-toggle {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  transform: translateY(-50%);
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 8px 10px;
+  border-radius: 6px;
+  min-height: 36px;
+}
+
+.password-toggle:hover { color: var(--text-main); background-color: var(--line-subtle); }
+
+.login-submit { min-height: 48px; font-size: 16px; }
+
+@media (max-width: 980px) {
+  .login-shell { grid-template-columns: 1fr; min-height: 0; }
+  .login-intro { padding: 32px 24px; }
+  .login-headline { font-size: 30px; }
+  .login-hall { display: none; }
+  .login-card { padding: 28px 22px; }
+}
+
+@media (max-width: 720px) {
+  .user-text { display: none; }
+}
+
+/* ================= TRANG KHÁCH HÀNG: PHIM, RẠP, ĐẶT VÉ ================= */
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin-bottom: 20px;
+}
+
+.section-title {
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  margin: 0 0 16px;
+}
+
+.section-head .section-title { margin: 0; }
+
+.section-link {
+  font-weight: 600;
+  color: var(--text-main);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.film-section + .film-section { margin-top: 48px; }
+
+.film-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 28px 22px;
+}
+
+.film-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.film-card-poster { display: block; text-decoration: none; }
+.showtime-group-film > a { text-decoration: none; }
+
+.film-poster {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  border-radius: 10px;
+  overflow: hidden;
+  object-fit: cover;
+  box-shadow: 0 6px 18px rgba(24, 32, 47, 0.16);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0) 45%, rgba(0, 0, 0, 0.35));
+}
+
+.film-poster-sm { width: 72px; height: 108px; flex: none; }
+.film-poster-md { width: 120px; height: 180px; }
+.film-poster-lg { width: 100%; aspect-ratio: 2 / 3; }
+.film-poster-xl { width: 240px; height: 360px; flex: none; }
+
+.film-poster-abbr {
+  padding: 10px 12px;
+  color: rgba(255, 255, 255, 0.9);
+  font-weight: 800;
+  font-size: 22px;
+  letter-spacing: 0.02em;
+}
+
+.film-poster-sm .film-poster-abbr { font-size: 14px; padding: 6px 8px; }
+.film-poster-xl .film-poster-abbr { font-size: 40px; padding: 18px; }
+
+.film-card-poster:hover .film-poster { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(24, 32, 47, 0.22); }
+.film-poster { transition: transform 0.15s ease, box-shadow 0.15s ease; }
+
+.film-card-title {
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.3;
+  margin: 0;
+}
+
+.film-card-title a { color: var(--text-main); text-decoration: none; }
+.film-card-title a:hover { text-decoration: underline; }
+
+.film-card-meta,
+.film-card-date {
+  font-size: 13px;
+  color: var(--text-muted);
+  margin: 0;
+}
+
+.film-card-cta { align-self: flex-start; }
+
+.rated-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 800;
+  vertical-align: middle;
+  color: #FFFFFF;
+  background-color: #5B6B82;
+}
+
+.rated-p { background-color: #1F7A3D; }
+.rated-k { background-color: #1E63B5; }
+.rated-t13 { background-color: #A86A00; }
+.rated-t16 { background-color: #C2410C; }
+.rated-t18 { background-color: #B3140B; }
+.rated-c { background-color: #18202F; }
+
+.page-title .rated-badge { font-size: 13px; height: 24px; margin-left: 6px; }
+
+.film-hero {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 28px;
+  padding: 28px;
+  margin: 12px 0 36px;
+}
+
+.film-hero-body { flex: 1 1 360px; min-width: 0; }
+.film-hero-meta { margin: 10px 0 14px; color: var(--text-muted); }
+.film-hero-desc { max-width: 70ch; margin: 0 0 18px; line-height: 1.6; }
+
+.film-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px 24px;
+  margin: 0;
+}
+
+.film-facts dt { font-size: 13px; font-weight: 400; color: var(--text-muted); }
+.film-facts dd { margin: 2px 0 0; font-weight: 600; }
+
+.day-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.day-pill.is-empty:not(.is-active) { opacity: 0.55; }
+
+.showtime-group {
+  padding: 20px 22px;
+  margin-bottom: 14px;
+}
+
+.showtime-group-film {
+  display: flex;
+  gap: 18px;
+  align-items: flex-start;
+}
+
+.showtime-group-main { flex: 1; min-width: 0; }
+
+.showtime-group-title {
+  font-size: 18px;
+  font-weight: 700;
+  margin: 0 0 4px;
+}
+
+.showtime-group-title a { color: var(--text-main); text-decoration: none; }
+.showtime-group-title a:hover { text-decoration: underline; }
+.showtime-group-meta { color: var(--text-muted); font-size: 13px; margin: 0 0 12px; }
+.showtime-group-head { margin-bottom: 12px; }
+
+.showtime-pill-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.showtime-pill {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 132px;
+  padding: 10px 14px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-control);
+  background-color: var(--bg-surface);
+  color: var(--text-main);
+  text-decoration: none;
+}
+
+.showtime-pill:hover {
+  border-color: var(--cgv-red);
+  box-shadow: 0 0 0 3px rgba(231, 26, 15, 0.12);
+  color: var(--text-main);
+}
+
+.showtime-pill-time { font-size: 20px; font-weight: 800; letter-spacing: -0.01em; }
+.showtime-pill-meta { font-size: 12px; color: var(--text-muted); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.showtime-pill .format-chip { font-size: 10px; padding: 1px 6px; }
+
+.showtime-pill.is-sold-out {
+  background-color: var(--line-subtle);
+  color: #8E99AB;
+  cursor: not-allowed;
+}
+
+.cinema-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 16px;
+}
+
+.cinema-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 22px;
+  text-decoration: none;
+  color: var(--text-main);
+}
+
+.cinema-card:hover { border-color: var(--text-main); color: var(--text-main); }
+.cinema-card-title { font-size: 19px; font-weight: 800; margin: 0; }
+.cinema-card-addr { margin: 0; color: var(--text-muted); }
+.cinema-card-meta { margin: 6px 0 0; font-size: 13px; color: var(--text-muted); }
+.cinema-card-cta { margin-top: 10px; font-weight: 700; color: var(--cgv-red); }
+.cinema-head { margin-top: 8px; }
+
+/* Chọn ghế */
+.booking-head { margin: 10px 0 18px; }
+.booking-meta { margin: 8px 0 0; color: var(--text-muted); }
+.booking-meta strong { color: var(--text-main); }
+
+.booking-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 24px;
+  align-items: start;
+  margin-top: 16px;
+}
+
+.booking-side { display: flex; flex-direction: column; gap: 16px; }
+
+.seat-pick { cursor: pointer; padding: 0; font: inherit; font-size: 12px; font-weight: 600; }
+.seat-pick:disabled { cursor: not-allowed; }
+.seat-pick.is-empty:hover:not(:disabled) { border-color: var(--text-main); }
+.seat-unit.seat-type-vip.is-empty,
+.seat-swatch.seat-type-vip { border-color: #D98A00; border-width: 2px; }
+.seat-unit.seat-type-sweetbox.is-empty,
+.seat-swatch.seat-type-sweetbox { border-color: #C2417A; border-width: 2px; }
+.seat-unit.is-suggested { border-color: #C8150B; }
+
+.booking-legend { justify-content: center; margin-top: 24px; }
+
+.booking-suggest { padding: 16px 18px; }
+.booking-suggest-row { display: flex; gap: 8px; }
+.booking-suggest-row .form-control { width: 84px; }
+.booking-suggest-msg { margin: 8px 0 0; font-size: 13px; color: var(--text-muted); min-height: 18px; }
+
+.booking-summary { margin-top: 0; }
+.booking-empty { margin: 6px 0 0; color: #B9C2D0; font-size: 14px; }
+
+.booking-lines {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.booking-line {
+  display: grid;
+  grid-template-columns: 1fr 120px auto;
+  gap: 10px;
+  align-items: center;
+}
+
+.booking-line-seat strong { font-size: 16px; }
+.booking-line-seat span { font-size: 12px; color: #B9C2D0; }
+.booking-line-type { min-height: 36px; padding: 4px 28px 4px 10px; font-size: 13px; }
+.booking-line-price { font-weight: 700; text-align: right; white-space: nowrap; }
+
+.booking-total-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 14px 24px 4px;
+  color: #B9C2D0;
+}
+
+.booking-total-row strong { font-size: 28px; color: #FFFFFF; letter-spacing: -0.01em; }
+.booking-submit-wrap { padding: 12px 24px 20px; }
+.booking-submit-wrap .btn-cgv-primary { min-height: 48px; font-size: 16px; }
+.booking-submit-wrap .btn-cgv-primary:disabled { background-color: #3A4558; border-color: #3A4558; color: #8E99AB; }
+.booking-note { margin: 10px 0 0; font-size: 12px; color: #8E99AB; }
+
+.price-table { padding: 14px 18px; }
+.price-table summary { font-weight: 700; cursor: pointer; }
+.price-table table { width: 100%; margin-top: 12px; font-size: 13px; border-collapse: collapse; }
+.price-table th, .price-table td { padding: 6px 4px; border-bottom: 1px solid var(--line-subtle); text-align: right; }
+.price-table th:first-child { text-align: left; }
+
+/* Đơn hàng, thanh toán */
+.order-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 380px;
+  gap: 24px;
+  align-items: start;
+  margin-top: 12px;
+}
+
+.order-ticket {
+  position: relative;
+  background-color: var(--text-main);
+  color: #FFFFFF;
+  border-radius: var(--radius-panel);
+}
+
+.order-ticket-main { padding: 26px 28px 22px; }
+.order-ticket-lines { padding: 18px 28px 24px; }
+.order-code { margin: 0; font-size: 13px; color: #B9C2D0; }
+.order-film { font-size: 30px; font-weight: 800; letter-spacing: -0.02em; margin: 4px 0 16px; }
+
+.order-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 20px;
+  margin: 0;
+}
+
+.order-facts dt { font-weight: 400; color: #8E99AB; font-size: 13px; }
+.order-facts dd { margin: 2px 0 0; font-weight: 700; }
+.order-muted { color: #8E99AB; }
+
+.order-lines { width: 100%; border-collapse: collapse; font-size: 14px; }
+.order-lines th { font-weight: 400; color: #8E99AB; padding: 0 0 8px; text-align: left; }
+.order-lines td { padding: 8px 0; border-top: 1px solid #2E3A4F; }
+.order-lines .text-end { text-align: right; }
+
+.order-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #3A4558;
+}
+
+.order-total strong { font-size: 28px; }
+
+.order-side { padding: 24px; }
+.order-side .order-muted { color: var(--text-muted); }
+.order-side-title { font-size: 22px; font-weight: 800; margin: 12px 0 14px; }
+
+.countdown { color: var(--cgv-red); font-variant-numeric: tabular-nums; }
+.countdown.is-urgent { animation: countdown-blink 1s steps(2, start) infinite; }
+@keyframes countdown-blink { to { opacity: 0.45; } }
+
+.status-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.status-chip.is-paid { background-color: #E9F6EE; color: #11592F; }
+.status-chip.is-pending { background-color: #FFF4DF; color: #6B4300; }
+.status-chip.is-expired { background-color: var(--line-subtle); color: var(--text-muted); }
+
+.pay-methods { border: 0; padding: 0; margin: 0 0 16px; display: grid; gap: 8px; }
+.pay-method {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-control);
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.pay-method:has(input:checked) { border-color: var(--cgv-red); box-shadow: 0 0 0 3px rgba(231, 26, 15, 0.12); }
+.pay-method input { accent-color: var(--cgv-red); width: 18px; height: 18px; }
+.pay-submit { min-height: 50px; font-size: 16px; }
+.pay-note { font-size: 12px; margin: 12px 0 0; }
+
+.order-list { display: flex; flex-direction: column; gap: 12px; }
+
+.order-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px 24px;
+  padding: 18px 22px;
+  text-decoration: none;
+  color: var(--text-main);
+}
+
+.order-row:hover { border-color: var(--text-main); color: var(--text-main); }
+.order-row-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.order-row .order-code { color: var(--text-muted); }
+.order-row-film { font-size: 18px; }
+.order-row-meta { font-size: 14px; color: var(--text-muted); }
+.order-row-side { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.order-row-total { font-size: 18px; }
+
+@media (max-width: 980px) {
+  .booking-grid, .order-grid { grid-template-columns: 1fr; }
+  .film-poster-xl { width: 160px; height: 240px; }
+}
+
+@media (max-width: 720px) {
+  .film-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 14px; }
+  .film-hero { padding: 18px; }
+  .order-facts { grid-template-columns: 1fr; }
+  .booking-line { grid-template-columns: 1fr 110px; }
+  .booking-line-price { grid-column: 1 / -1; text-align: left; }
 }
 
 /* ================= RESPONSIVE (DÙNG TỐT TỚI 390px) ================= */

@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Vé của tôi{% endblock %}
+{% block content %}
+{% if error %}
+<div class="flash-banner is-danger" role="alert"><span>{{ error }}</span></div>
+{% endif %}
+<div class="section-head">
+  <h1 class="page-title">Vé của tôi</h1>
+  <a class="section-link" href="{{ url_for('home') }}">Đặt vé mới</a>
+</div>
+{% if orders %}
+<div class="order-list">
+  {% for o in orders %}
+  {% set pending = o.TrangThai == 'CHO_THANH_TOAN' and o.ConLaiGiay > 0 %}
+  {% set state = 'is-paid' if o.TrangThai == 'DA_THANH_TOAN' else ('is-pending' if pending else 'is-expired') %}
+  <a class="surface-panel order-row" href="{{ url_for('order_detail', ma=o.MaDonHang) }}">
+    <div class="order-row-main">
+      <span class="order-code">Đơn {{ o.MaDonHang }}, đặt {{ o.ThoiGianDat.strftime('%H:%M %d/%m/%Y') }}</span>
+      <strong class="order-row-film">{{ o.TenPhim or 'Đơn không còn vé' }}</strong>
+      {% if o.TenPhim %}
+      <span class="order-row-meta">{{ o.KhungGioChieu.strftime('%H:%M') }}, {{ o.NgayChieu.strftime('%d/%m/%Y') }}. {{ o.TenRap }}, phòng {{ o.MaPhong }}. Ghế {{ o.DanhSachGhe }}</span>
+      {% endif %}
+    </div>
+    <div class="order-row-side">
+      <span class="status-chip {{ state }}">{{ 'Chờ thanh toán' if pending else ('Đã thanh toán' if o.TrangThai == 'DA_THANH_TOAN' else 'Hết hạn') }}</span>
+      <strong class="order-row-total">{{ format_vnd(o.TongTien) }}</strong>
+    </div>
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<div class="surface-panel empty-panel">
+  <h2>Bạn chưa có vé nào</h2>
+  <p>Chọn phim và suất chiếu để đặt vé đầu tiên.</p>
+  <a class="btn-cgv-primary" href="{{ url_for('home') }}">Xem phim đang chiếu</a>
+</div>
+{% endif %}
+{% endblock %}

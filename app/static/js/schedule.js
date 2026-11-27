@@ -81,6 +81,7 @@
     const elHolding = document.getElementById("detail-holding");
     const btnEdit = document.getElementById("detail-edit-link");
     const btnDelete = document.getElementById("detail-delete-btn");
+    const btnSeat = document.getElementById("detail-seat-link");
 
     const selectBlock = (btn) => {
       for (const b of showtimeBlocks) {
@@ -103,6 +104,10 @@
         }
       }
 
+      const canManage = btn.dataset.canManage === "1";
+      btnEdit.hidden = !canManage;
+      btnDelete.hidden = !canManage;
+      if (btnSeat) btnSeat.href = btn.dataset.seatUrl || "#";
       btnEdit.href = btn.dataset.editUrl || "#";
       btnDelete.dataset.ma = btn.dataset.ma || "";
       btnDelete.dataset.action = btn.dataset.deleteUrl || "#";

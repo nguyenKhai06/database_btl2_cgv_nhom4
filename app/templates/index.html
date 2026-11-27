@@ -48,7 +48,7 @@
     <div>
       <h1 class="page-title">{{ heading_title }}</h1>
       <p class="page-lead">
-        {{ rows|length }} suất ở {{ distinct_room_count }} phòng. {% if view_mode == 'luoi' %}Bấm một suất để sửa.{% else %}Bấm tiêu đề cột để sắp xếp hoặc chọn Lưới giờ để xem theo phòng.{% endif %}
+        {{ rows|length }} suất ở {{ distinct_room_count }} phòng. {% if view_mode == 'luoi' %}Thanh dưới mỗi suất là tỉ lệ ghế đã bán. {% if is_staff %}Bấm một suất để xem chi tiết; suất của {{ current_user.ten_chi_nhanh or current_user.chi_nhanh }} sửa được.{% else %}Bấm một suất để xem chi tiết và sơ đồ ghế.{% endif %}{% else %}Bấm tiêu đề cột để sắp xếp hoặc chọn Lưới giờ để xem theo phòng.{% endif %}
         <span id="previous-results-notice" class="previous-notice ms-1" {% if not showing_previous %}hidden{% endif %}>
           Đang hiển thị kết quả lần tìm trước
         </span>
@@ -196,7 +196,8 @@
             endif %}
           </div>
         </div>
-        <div class="timeline-track" data-add-base="{{ url_for('add_showtime') }}" data-branch="{{ grp.MaChiNhanh }}"
+        {% set track_manage = can_manage_branch(grp.MaChiNhanh) %}
+        <div class="timeline-track{% if not track_manage %} is-readonly{% endif %}"{% if track_manage %} data-add-base="{{ url_for('add_showtime') }}"{% endif %} data-branch="{{ grp.MaChiNhanh }}"
           data-room="{{ grp.MaPhong }}" data-day="{{ grp.NgayISO }}"
           title="Bấm khoảng trống để thêm suất chiếu vào phòng {{ grp.MaPhong }}">
           {% for row in grp["items"] %}
@@ -204,18 +205,28 @@
           {% set time_range = row.GioBatDauText ~ '–' ~ row.GioKetThucText %}
           {% set row_summary = row.TenPhim ~ ', ' ~ row.TenRap ~ ', Phòng ' ~ row.MaPhong ~ ' (' ~ row.LoaiPhong ~ '), '
           ~ format_dmy(row.NgayChieu) ~ ', ' ~ time_range %}
-          <button type="button" class="showtime-block fmt-{{ row.DinhDangChieu|lower }}"
+          {% if row.FillPct is not none %}
+          {% set ticket_text = row.SoVeDaBan ~ '/' ~ row.SoGhe ~ ' ghế, ' ~ row.FillPct ~ '%' %}
+          {% else %}
+          {% set ticket_text = row.SoVeDaBan ~ ' vé' %}
+          {% endif %}
+          <button type="button" class="showtime-block fmt-{{ row.DinhDangChieu|lower }}{% if row.Phase %} is-{{ row.Phase }}{% endif %}"
             style="left: {{ row.LeftPct }}%; width: {{ row.WidthPct }}%;" data-ma="{{ row.MaSuatChieu }}"
             data-film="{{ row.TenPhim }}" data-rap="{{ row.TenRap }}" data-phong="{{ row.MaPhong }}"
             data-dinh-dang="{{ row.DinhDangChieu }}" data-gio="{{ time_range }}" data-ngon-ngu="{{ dub_text|lower }}"
             data-sold="{{ row.SoVeDaBan }}" data-holding="{{ row.SoVeDangGiu }}"
             data-edit-url="{{ url_for('edit_showtime', ma=row.MaSuatChieu, ngay=row.NgayChieu.isoformat()) }}"
             data-delete-url="{{ url_for('delete_showtime', ma=row.MaSuatChieu) }}" data-summary="{{ row_summary }}"
+            data-can-manage="{{ '1' if can_manage_branch(row.MaChiNhanh) else '0' }}"
+            data-seat-url="{{ url_for('stats', trang='tim-ghe', suat=row.MaSuatChieu) }}"
             aria-pressed="false"
-            aria-label="Suất {{ row.MaSuatChieu }}, {{ row.TenPhim }}, {{ grp.TenRap }} phòng {{ grp.MaPhong }}, định dạng {{ row.DinhDangChieu }}, {{ time_range }}, {{ row.SoVeDaBan }} vé đã bán">
+            aria-label="Suất {{ row.MaSuatChieu }}, {{ row.TenPhim }}, {{ grp.TenRap }} phòng {{ grp.MaPhong }}, định dạng {{ row.DinhDangChieu }}, {{ time_range }}, {{ ticket_text }} đã bán{% if row.Phase == 'past' %}, đã chiếu xong{% elif row.Phase == 'live' %}, đang chiếu{% endif %}">
             <span class="st-film">{{ row.TenPhim }}</span>
             <span class="st-time">{{ time_range }}</span>
-            <span class="st-tickets">{{ row.SoVeDaBan }} vé</span>
+            <span class="st-tickets">{{ ticket_text }}</span>
+            {% if row.FillPct is not none %}
+            <span class="st-fill" aria-hidden="true"><span style="width: {{ row.FillPct }}%;"></span></span>
+            {% endif %}
           </button>
           {% endfor %}
         </div>
@@ -241,6 +252,7 @@
       <strong id="detail-holding" class="detail-stat-value">0 vé</strong>
     </div>
     <div class="detail-actions">
+      <a id="detail-seat-link" class="btn-detail-edit" href="#">Xem sơ đồ ghế</a>
       <a id="detail-edit-link" class="btn-detail-edit" href="#">Sửa suất</a>
       <button type="button" id="detail-delete-btn" class="btn-detail-delete js-delete-showtime" data-ma=""
         data-action="#" data-summary="">
@@ -315,6 +327,7 @@
           </td>
           <td>
             <div class="row-actions">
+              {% if can_manage_branch(row.MaChiNhanh) %}
               <a class="btn-cgv-outline btn-sm-pad"
                 href="{{ url_for('edit_showtime', ma=row.MaSuatChieu, ngay=row.NgayChieu.isoformat()) }}">
                 Sửa<span class="visually-hidden"> suất {{ row.MaSuatChieu }}</span>
@@ -324,6 +337,11 @@
                 data-summary="{{ row_summary }}">
                 Xóa<span class="visually-hidden"> suất {{ row.MaSuatChieu }}</span>
               </button>
+              {% else %}
+              <a class="btn-cgv-outline btn-sm-pad" href="{{ url_for('stats', trang='tim-ghe', suat=row.MaSuatChieu) }}">
+                Xem ghế<span class="visually-hidden"> suất {{ row.MaSuatChieu }}</span>
+              </a>
+              {% endif %}
             </div>
           </td>
         </tr>
@@ -342,15 +360,17 @@
 {% else %}
 <div class="surface-panel empty-panel">
   <h2>Không có suất chiếu trong khung lọc này</h2>
-  <p>Hãy chọn ngày khác trên dải ngày, đổi bộ lọc rạp/phim hoặc tạo suất chiếu mới cho phòng.</p>
+  <p>Hãy chọn ngày khác trên dải ngày{% if is_staff %}, đổi bộ lọc rạp/phim hoặc tạo suất chiếu mới cho phòng{% else %} hoặc đổi bộ lọc rạp/phim{% endif %}.</p>
   <div class="d-flex flex-wrap justify-content-center gap-2">
     {% if filters.phim or filters.chi_nhanh or filters.dinh_dang %}
     <a class="btn-cgv-outline"
       href="{{ url_for('index', tu_ngay=filters.tu_ngay, den_ngay=filters.den_ngay, xem=view_mode) }}">Xóa bộ lọc</a>
     {% endif %}
+    {% if is_staff %}
     <a class="btn-cgv-primary"
-      href="{{ url_for('add_showtime', chi_nhanh=filters.chi_nhanh or None, ngay=active_day or today_iso) }}">Thêm suất
+      href="{{ url_for('add_showtime', ngay=active_day or today_iso) }}">Thêm suất
       chiếu</a>
+    {% endif %}
   </div>
 </div>
 {% endif %}

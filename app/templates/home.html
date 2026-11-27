@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% from "_public.html" import poster, rated with context %}
+{% block title %}Phim{% endblock %}
+{% block content %}
+{% if error %}
+<div class="flash-banner is-danger" role="alert"><span>{{ error }}</span></div>
+{% endif %}
+
+{% macro film_card(f, coming=False) %}
+<article class="film-card">
+  <a class="film-card-poster" href="{{ url_for('film_detail', ma=f.MaPhim) }}" tabindex="-1" aria-hidden="true">
+    {{ poster(f, 'lg') }}
+  </a>
+  <div class="film-card-body">
+    <h3 class="film-card-title"><a href="{{ url_for('film_detail', ma=f.MaPhim) }}">{{ f.TenPhim }}</a></h3>
+    <p class="film-card-meta">{{ rated(f.Rated) }} {{ f.ThoiLuong }} phút{% if f.TheLoai %}, {{ f.TheLoai }}{% endif %}</p>
+    {% if coming %}
+      <p class="film-card-date">Khởi chiếu {{ f.NgayKhoiChieu.strftime('%d/%m/%Y') }}</p>
+      <a class="btn-cgv-outline film-card-cta" href="{{ url_for('film_detail', ma=f.MaPhim) }}">Xem chi tiết</a>
+    {% elif f.SoSuatSapToi %}
+      <a class="btn-cgv-primary film-card-cta" href="{{ url_for('film_detail', ma=f.MaPhim) }}">Mua vé</a>
+    {% else %}
+      <p class="film-card-date">Chưa có suất sắp tới</p>
+    {% endif %}
+  </div>
+</article>
+{% endmacro %}
+
+<section aria-labelledby="now-title" class="film-section">
+  <div class="section-head">
+    <h1 id="now-title" class="page-title">Phim đang chiếu</h1>
+    <a class="section-link" href="{{ url_for('cinemas') }}">Chọn theo rạp</a>
+  </div>
+  {% if now_showing %}
+  <div class="film-grid">
+    {% for f in now_showing %}{{ film_card(f) }}{% endfor %}
+  </div>
+  {% elif not error %}
+  <div class="surface-panel empty-panel"><h2>Chưa có phim đang chiếu</h2></div>
+  {% endif %}
+</section>
+
+{% if coming %}
+<section aria-labelledby="coming-title" class="film-section">
+  <div class="section-head">
+    <h2 id="coming-title" class="section-title">Phim sắp chiếu</h2>
+  </div>
+  <div class="film-grid">
+    {% for f in coming %}{{ film_card(f, coming=True) }}{% endfor %}
+  </div>
+</section>
+{% endif %}
+{% endblock %}

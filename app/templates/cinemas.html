@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Rạp{% endblock %}
+{% block content %}
+{% if error %}
+<div class="flash-banner is-danger" role="alert"><span>{{ error }}</span></div>
+{% endif %}
+<div class="section-head">
+  <h1 class="page-title">Hệ thống rạp</h1>
+</div>
+<div class="cinema-grid">
+  {% for b in branches %}
+  <a class="surface-panel cinema-card" href="{{ url_for('cinema_detail', ma=b.MaChiNhanh) }}">
+    <h2 class="cinema-card-title">{{ b.TenRap }}</h2>
+    <p class="cinema-card-addr">{{ b.DiaChi }}</p>
+    <p class="cinema-card-meta">{{ b.SoPhong }} phòng{% if b.LoaiPhong %}, {{ b.LoaiPhong }}{% endif %}{% if b.SDT %}<br>Điện thoại {{ b.SDT }}{% endif %}</p>
+    <span class="cinema-card-cta">Xem lịch chiếu</span>
+  </a>
+  {% endfor %}
+</div>
+{% endblock %}

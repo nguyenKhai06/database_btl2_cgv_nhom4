@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% from "_public.html" import poster, rated, day_strip, showtime_button with context %}
+{% block title %}{{ film.TenPhim if film else 'Phim' }}{% endblock %}
+{% block content %}
+{% if error %}
+<div class="flash-banner is-danger" role="alert"><span>{{ error }}</span></div>
+{% else %}
+<a class="back-nav-link" href="{{ url_for('home') }}">Tất cả phim</a>
+<section class="film-hero surface-panel">
+  {{ poster(film, 'xl') }}
+  <div class="film-hero-body">
+    <h1 class="page-title">{{ film.TenPhim }}</h1>
+    <p class="film-hero-meta">{{ rated(film.Rated) }} {{ film.ThoiLuong }} phút, {{ film.NgonNgu }}</p>
+    {% if film.MoTaNgan %}<p class="film-hero-desc">{{ film.MoTaNgan }}</p>{% endif %}
+    <dl class="film-facts">
+      <div><dt>Khởi chiếu</dt><dd>{{ film.NgayKhoiChieu.strftime('%d/%m/%Y') }}</dd></div>
+      {% if film.TheLoai %}<div><dt>Thể loại</dt><dd>{{ film.TheLoai }}</dd></div>{% endif %}
+      {% if film.DinhDang %}<div><dt>Định dạng</dt><dd>{{ film.DinhDang }}</dd></div>{% endif %}
+      {% if people.dao_dien %}<div><dt>Đạo diễn</dt><dd>{{ people.dao_dien|join(', ') }}</dd></div>{% endif %}
+      {% if people.dien_vien %}<div><dt>Diễn viên</dt><dd>{{ people.dien_vien|join(', ') }}</dd></div>{% endif %}
+    </dl>
+  </div>
+</section>
+
+<section class="schedule-section" aria-labelledby="schedule-title">
+  <h2 id="schedule-title" class="section-title">Lịch chiếu</h2>
+  {{ day_strip(days, 'film_detail', film.MaPhim) }}
+  {% if branches %}
+    {% for b in branches %}
+    <div class="surface-panel showtime-group">
+      <div class="showtime-group-head">
+        <h3 class="showtime-group-title"><a href="{{ url_for('cinema_detail', ma=b.ma, ngay=selected_day.isoformat()) }}">{{ b.ten }}</a></h3>
+      </div>
+      <div class="showtime-pill-list">
+        {% for s in b['items'] %}{{ showtime_button(s) }}{% endfor %}
+      </div>
+    </div>
+    {% endfor %}
+  {% else %}
+    <div class="surface-panel empty-panel">
+      <h2>Không có suất chiếu ngày {{ selected_day.strftime('%d/%m') }}</h2>
+      <p>Hãy chọn ngày khác trên dải ngày.</p>
+    </div>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

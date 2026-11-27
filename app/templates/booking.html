@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% from "_public.html" import rated with context %}
+{% block title %}Chọn ghế{% endblock %}
+{% block content %}
+{% if error %}
+<div class="flash-banner is-danger" role="alert"><span>{{ error }}</span></div>
+{% else %}
+{% set weekday = ['Thứ Hai','Thứ Ba','Thứ Tư','Thứ Năm','Thứ Sáu','Thứ Bảy','Chủ Nhật'][showtime.NgayChieu.weekday()] %}
+{% set can_book = showtime.ConDatDuoc and not is_staff %}
+<a class="back-nav-link" href="{{ url_for('film_detail', ma=showtime.MaPhim, ngay=showtime.NgayChieu.isoformat()) }}">Quay lại lịch chiếu</a>
+
+<div class="booking-head">
+  <h1 class="page-title">{{ showtime.TenPhim }} {{ rated(showtime.Rated) }}</h1>
+  <p class="booking-meta">
+    <strong>{{ showtime.KhungGioChieu.strftime('%H:%M') }}</strong>, {{ weekday }} {{ showtime.NgayChieu.strftime('%d/%m/%Y') }}.
+    {{ showtime.TenRap }}, phòng {{ showtime.MaPhong }}.
+    <span class="format-chip fmt-{{ showtime.DinhDangChieu|lower }}">{{ showtime.DinhDangChieu }}</span> {{ dub_label(showtime.LongTieng) }}
+  </p>
+</div>
+
+{% if not showtime.ConDatDuoc %}
+<div class="flash-banner is-warning" role="status"><span>Suất chiếu này đã bắt đầu nên không đặt vé được nữa.</span></div>
+{% elif is_staff %}
+<div class="flash-banner is-warning" role="status"><span>Bạn đang dùng tài khoản nhân viên nên chỉ xem được sơ đồ ghế. Đăng nhập bằng tài khoản khách hàng để đặt vé.</span></div>
+{% endif %}
+{% if form_error %}
+<div class="flash-banner is-danger" role="alert"><span>{{ form_error }}</span></div>
+{% endif %}
+
+<form id="booking-form" class="booking-grid" method="post" action="{{ url_for('book_showtime', ma=showtime.MaSuatChieu) }}"
+      data-prices='{{ prices|tojson }}' data-types='{{ ticket_types|tojson }}' data-max="{{ max_seats }}"
+      data-suggest-url="{{ url_for('suggest_for_booking', ma=showtime.MaSuatChieu) }}"
+      data-chosen="{{ chosen|join(',') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <input type="hidden" name="ghe" id="booking-seats" value="">
+
+  <section class="surface-panel seat-hall-card booking-hall" aria-label="Sơ đồ ghế phòng {{ showtime.MaPhong }}">
+    <div class="hall-screen" aria-hidden="true">
+      <svg viewBox="0 0 520 34" width="100%" height="34" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M 12 28 Q 260 2 508 28" stroke="#18202F" stroke-width="3.5" stroke-linecap="round"/>
+      </svg>
+      <div class="hall-screen-caption">Màn hình</div>
+    </div>
+    <div class="hall-rows" role="group" aria-label="Chọn ghế">
+      {% for r in seat_rows %}
+        {% set total_in_row = r.seats|length %}
+        {% set aisle_pos = (total_in_row + 1) // 2 if total_in_row >= 4 else 0 %}
+        <div class="hall-row" style="--ri: {{ [loop.index0, 8]|min }};">
+          <span class="hall-row-letter" aria-hidden="true">{{ r.row }}</span>
+          <div class="hall-row-seats">
+            {% for seat in r.seats %}
+              {% set taken = seat.status != 'TRONG' %}
+              {% set state_cls = 'is-sold' if seat.status == 'DA_BAN' else ('is-holding' if seat.status == 'DANG_GIU_CHO' else 'is-empty') %}
+              <button type="button"
+                      class="seat-unit seat-pick {{ state_cls }} seat-type-{{ seat.type|lower }}{% if aisle_pos and loop.index == aisle_pos %} has-aisle-after{% endif %}"
+                      data-seat="{{ seat.code }}" data-type="{{ seat.type }}" aria-pressed="false"
+                      aria-label="Ghế {{ seat.code }}, {{ seat.type_label }}, {{ seat.status_label|lower }}"
+                      {% if taken or not can_book %}disabled{% endif %}>
+                {{ seat.code[1:]|int }}
+              </button>
+            {% endfor %}
+          </div>
+          <span class="hall-row-letter" aria-hidden="true">{{ r.row }}</span>
+        </div>
+      {% endfor %}
+    </div>
+    <div class="seat-legend-list booking-legend" aria-label="Chú thích">
+      <span class="seat-legend-item"><span class="seat-swatch is-empty" aria-hidden="true"></span>Thường</span>
+      <span class="seat-legend-item"><span class="seat-swatch is-empty seat-type-vip" aria-hidden="true"></span>VIP</span>
+      <span class="seat-legend-item"><span class="seat-swatch is-empty seat-type-sweetbox" aria-hidden="true"></span>Sweetbox</span>
+      <span class="seat-legend-item"><span class="seat-swatch is-suggested" aria-hidden="true"></span>Đang chọn</span>
+      <span class="seat-legend-item"><span class="seat-swatch is-holding" aria-hidden="true"></span>Đang giữ chỗ</span>
+      <span class="seat-legend-item"><span class="seat-swatch is-sold" aria-hidden="true"></span>Đã bán</span>
+    </div>
+  </section>
+
+  <aside class="booking-side">
+    {% if can_book %}
+    <div class="surface-panel booking-suggest">
+      <label class="field-label" for="suggest-count">Gợi ý ghế liền nhau</label>
+      <div class="booking-suggest-row">
+        <input id="suggest-count" type="number" min="1" max="10" value="2" class="form-control" inputmode="numeric">
+        <button type="button" class="btn-cgv-outline" id="suggest-btn">Tìm cho tôi</button>
+      </div>
+      <p class="booking-suggest-msg" id="suggest-msg" aria-live="polite"></p>
+    </div>
+    {% endif %}
+
+    <div class="suggest-result-box ticket-stub booking-summary">
+      <div class="ticket-main">
+        <div class="suggest-result-label">Ghế đã chọn</div>
+        <p class="booking-empty" id="booking-empty">Chưa chọn ghế nào. Bấm vào ghế trống trên sơ đồ.</p>
+        <ul class="booking-lines" id="booking-lines"></ul>
+      </div>
+      <div class="ticket-perforation" aria-hidden="true"></div>
+      <div class="booking-total-row">
+        <span>Tạm tính</span>
+        <strong id="booking-total" aria-live="polite">0 đ</strong>
+      </div>
+      <div class="booking-submit-wrap">
+        <button type="submit" class="btn-cgv-primary w-100" id="booking-submit" disabled>Giữ ghế và thanh toán</button>
+        <p class="booking-note">Ghế được giữ trong thời gian ngắn để bạn thanh toán. Quá hạn, ghế tự mở lại.</p>
+      </div>
+    </div>
+
+    <details class="surface-panel price-table">
+      <summary>Bảng giá suất này</summary>
+      <table>
+        <thead><tr><th scope="col">Loại ghế</th>{% for code, label in ticket_types.items() %}<th scope="col">{{ label }}</th>{% endfor %}</tr></thead>
+        <tbody>
+          {% for seat_type, row in prices.items() %}
+          <tr><th scope="row">{{ {'THUONG': 'Thường', 'VIP': 'VIP', 'SWEETBOX': 'Sweetbox'}.get(seat_type, seat_type) }}</th>
+            {% for code in ticket_types %}<td>{{ format_vnd(row.get(code, 0)) if code in row else '–' }}</td>{% endfor %}</tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </details>
+  </aside>
+</form>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/booking.js') }}" defer></script>
+{% endblock %}

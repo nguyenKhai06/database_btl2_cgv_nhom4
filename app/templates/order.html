@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}Đơn {{ order.MaDonHang if order else '' }}{% endblock %}
+{% block content %}
+{% if error %}
+<div class="flash-banner is-danger" role="alert"><span>{{ error }}</span></div>
+{% else %}
+{% set pending = order.TrangThai == 'CHO_THANH_TOAN' and order.ConLaiGiay > 0 %}
+<a class="back-nav-link" href="{{ url_for('my_tickets') }}">Vé của tôi</a>
+<div class="order-grid">
+  <section class="order-ticket" aria-labelledby="order-title">
+    <div class="order-ticket-main">
+      <p class="order-code">Đơn {{ order.MaDonHang }}</p>
+      {% if showtime %}
+      <h1 id="order-title" class="order-film">{{ showtime.TenPhim }}</h1>
+      <dl class="order-facts">
+        <div><dt>Suất</dt><dd>{{ showtime.KhungGioChieu.strftime('%H:%M') }}, {{ showtime.NgayChieu.strftime('%d/%m/%Y') }}</dd></div>
+        <div><dt>Rạp</dt><dd>{{ showtime.TenRap }}</dd></div>
+        <div><dt>Phòng</dt><dd>{{ showtime.MaPhong }}, {{ showtime.DinhDangChieu }}</dd></div>
+        <div><dt>Ngôn ngữ</dt><dd>{{ dub_label(showtime.LongTieng) }}</dd></div>
+      </dl>
+      {% else %}
+      <h1 id="order-title" class="order-film">Đơn không còn vé</h1>
+      <p class="order-muted">Đơn đã hết hạn giữ chỗ nên vé đã được hủy và ghế mở lại.</p>
+      {% endif %}
+    </div>
+    {% if order.tickets %}
+    <div class="ticket-perforation" aria-hidden="true"></div>
+    <div class="order-ticket-lines">
+      <table class="order-lines">
+        <thead><tr><th scope="col">Ghế</th><th scope="col">Loại vé</th><th scope="col" class="text-end">Giá</th></tr></thead>
+        <tbody>
+          {% for t in order.tickets %}
+          <tr>
+            <td><strong>{{ t.SoGhe }}</strong> <span class="order-muted">{{ {'THUONG': 'Thường', 'VIP': 'VIP', 'SWEETBOX': 'Sweetbox'}.get(t.LoaiGhe, t.LoaiGhe) }}</span></td>
+            <td>{{ ticket_types.get(t.DoiTuongKhachHang, t.DoiTuongKhachHang) }}</td>
+            <td class="text-end">{{ format_vnd(t.GiaVe) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <div class="order-total"><span>Tổng tiền</span><strong>{{ format_vnd(order.TongTien) }}</strong></div>
+    </div>
+    {% endif %}
+  </section>
+
+  <section class="surface-panel order-side" aria-label="Thanh toán">
+    {% if order.TrangThai == 'DA_THANH_TOAN' %}
+      <span class="status-chip is-paid">Đã thanh toán</span>
+      <h2 class="order-side-title">Vé đã sẵn sàng</h2>
+      <p>Thanh toán bằng {{ payment_methods.get(order.PhuongThucThanhToan, order.PhuongThucThanhToan) }}.
+        {% if order.tickets and order.tickets[0].ThoiGianInVe %}Vé xuất lúc {{ order.tickets[0].ThoiGianInVe.strftime('%H:%M %d/%m/%Y') }}.{% endif %}</p>
+      <p class="order-muted">Đưa mã đơn {{ order.MaDonHang }} cho nhân viên tại rạp để soát vé.</p>
+    {% elif pending %}
+      <span class="status-chip is-pending">Đang giữ ghế</span>
+      <h2 class="order-side-title">Thanh toán trong <span class="countdown" data-seconds="{{ order.ConLaiGiay }}" id="pay-countdown">{{ '%02d:%02d'|format(order.ConLaiGiay // 60, order.ConLaiGiay % 60) }}</span></h2>
+      {% if pay_error %}<div class="flash-banner is-danger" role="alert"><span>{{ pay_error }}</span></div>{% endif %}
+      <form method="post" action="{{ url_for('order_detail', ma=order.MaDonHang) }}" id="pay-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <fieldset class="pay-methods">
+          <legend class="field-label">Phương thức thanh toán</legend>
+          {% for code, label in payment_methods.items() %}
+          <label class="pay-method">
+            <input type="radio" name="phuong_thuc" value="{{ code }}" required {% if loop.first %}checked{% endif %}>
+            <span>{{ label }}</span>
+          </label>
+          {% endfor %}
+        </fieldset>
+        <button type="submit" class="btn-cgv-primary w-100 pay-submit">Thanh toán {{ format_vnd(order.TongTien) }}</button>
+      </form>
+      <p class="order-muted pay-note">Đây là bản mô phỏng: bấm Thanh toán là đơn được ghi nhận đã trả tiền.</p>
+    {% else %}
+      <span class="status-chip is-expired">Hết hạn</span>
+      <h2 class="order-side-title">Đã quá thời gian giữ ghế</h2>
+      {% if pay_error %}<div class="flash-banner is-danger" role="alert"><span>{{ pay_error }}</span></div>{% endif %}
+      <p>Ghế đã được mở lại cho người khác.</p>
+      {% if showtime and showtime.ConDatDuoc %}
+      <a class="btn-cgv-primary" href="{{ url_for('book_showtime', ma=showtime.MaSuatChieu) }}">Chọn ghế lại</a>
+      {% else %}
+      <a class="btn-cgv-primary" href="{{ url_for('home') }}">Xem phim khác</a>
+      {% endif %}
+    {% endif %}
+  </section>
+</div>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/booking.js') }}" defer></script>
+{% endblock %}

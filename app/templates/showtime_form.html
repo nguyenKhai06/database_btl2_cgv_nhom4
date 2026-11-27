@@ -46,8 +46,12 @@
         {% endif %}
 
         {% if sold %}
-          <div class="locked-notice" role="status">
-            Suất đã bán {{ sold }} vé. Các thông tin lịch chiếu đã được khóa, chỉ được thay đổi mục Lồng tiếng.
+          <div id="locked-notice" class="locked-notice" role="status">
+            {% if holding_tickets %}
+            Suất đã bán {{ sold_tickets }} vé và đang có {{ holding_tickets }} vé giữ chỗ chưa thanh toán. Các thông tin lịch chiếu và nút Xóa đã được khóa, chỉ được thay đổi mục Lồng tiếng. Vé giữ chỗ quá hạn sẽ tự hủy, khi đó suất mở lại.
+            {% else %}
+            Suất đã bán {{ sold_tickets }} vé. Các thông tin lịch chiếu và nút Xóa đã được khóa, chỉ được thay đổi mục Lồng tiếng.
+            {% endif %}
           </div>
         {% endif %}
 
@@ -212,12 +216,18 @@
             </button>
             <a class="btn-cgv-outline" href="{{ url_for('index') }}">Hủy</a>
             {% if ma %}
+              {% if sold %}
+              <button type="button" class="btn-cgv-danger-outline ms-auto" disabled aria-describedby="locked-notice">
+                Xóa suất chiếu
+              </button>
+              {% else %}
               <button type="button"
                       class="btn-cgv-danger-outline ms-auto"
                       data-bs-toggle="modal"
                       data-bs-target="#confirm-delete">
                 Xóa suất chiếu
               </button>
+              {% endif %}
             {% endif %}
           </div>
         </form>
