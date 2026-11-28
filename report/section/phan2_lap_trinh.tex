@@ -305,55 +305,56 @@ Tệp \texttt{tests/test\_cau\_2\_3.sql} tự chèn một chi nhánh, hai phim, 
 
 % =====================================================================
 \subsection{Câu 2.4: Hàm}
+\label{sec:n4-functions}
 \begingroup
 \sloppy
-\label{sec:n4-functions}
-Hai hàm được hiện thực trong \nolinkurl{sql/07_functions.sql}. Mỗi hàm có kiểm tra tham số, sử dụng con trỏ \texttt{LOCAL FAST\_FORWARD}, vòng lặp \texttt{WHILE} và các nhánh \texttt{IF}. Tham số không hợp lệ được biểu diễn bằng chuỗi bắt đầu bằng \texttt{Lỗi:}. Con trỏ được đóng và giải phóng trước khi trả kết quả.
+Hai hàm của câu 2.4 được viết trong \texttt{sql/07\_functions.sql}. Cả hai đều có tham số đầu vào, truy vấn dữ liệu để tính toán, sử dụng con trỏ, vòng lặp \texttt{WHILE} và câu lệnh \texttt{IF}. Khi tham số không hợp lệ, hàm trả về thông báo bắt đầu bằng \texttt{Lỗi:} theo quy ước chung của nhóm.
 
 \subsubsection{Hàm xếp hạng thành viên}
 \label{sec:n4-hang}
-Hàm \texttt{fn\_HangThanhVien} nhận mã khách \texttt{@MaKhachHang} kiểu \texttt{VARCHAR(10)} và năm \texttt{@Nam} kiểu \texttt{SMALLINT}, trả về \texttt{NVARCHAR(50)}. Hàm kiểm tra mã có trong \texttt{KHACH\_HANG} và năm thuộc khoảng từ 2000 đến năm hiện tại. Miền năm này là giả định hiện thực của nhóm.
+\textbf{Mục đích và tham số.} Hàm \texttt{fn\_HangThanhVien} xác định hạng của một khách hàng trong một năm. Hàm nhận \texttt{@MaKhachHang VARCHAR(10)}, \texttt{@Nam SMALLINT} và trả về \texttt{NVARCHAR(50)} gồm \texttt{THUONG}, \texttt{VIP}, \texttt{VVIP} hoặc thông báo lỗi. Mã khách phải tồn tại trong \texttt{KHACH\_HANG}. Nhóm chọn miền năm từ 2000 đến năm hiện tại.
 
-Gọi $S$ là tổng \texttt{TongTien} và $N$ là số đơn \texttt{DA\_THANH\_TOAN} của khách trong năm được chọn. Hạng được xác định theo quy định ở Mục \ref{sec:hang}.
-\[
-H(S,N)=\begin{cases}
-\text{VVIP} & S\geq4.000.000\text{ đồng và }N\geq8,\\
-\text{VIP} & S\geq1.000.000\text{ đồng và }N\geq3,\\
-\text{THUONG} & \text{các trường hợp còn lại.}
-\end{cases}
-\]
-Hàm xét VVIP trước VIP để khách đạt cả hai ngưỡng nhận hạng cao hơn. Điểm lưu trong \texttt{THE\_THANH\_VIEN.Diem} độc lập với phép xếp hạng này. Hạng được tính khi truy vấn và không lưu thêm vào bảng.
+\textbf{Cách thực hiện.} Con trỏ đọc \texttt{TongTien} của các đơn \texttt{DA\_THANH\_TOAN} thuộc khách hàng trong năm được chọn. Năm được xác định theo \texttt{DON\_HANG.ThoiGianDat}; khoảng lọc từ đầu năm đến trước đầu năm kế tiếp. Mỗi lần duyệt, hàm cộng tiền đơn vào tổng chi tiêu và tăng số đơn. Biến tổng dùng kiểu \texttt{BIGINT} để chứa tổng của nhiều giá trị \texttt{INT}.
 
-Trong app, trang \texttt{/thanh-vien} gọi hàm với mã khách lấy từ phiên đăng nhập và năm hiện tại, đồng thời hiển thị tổng chi tiêu, số đơn đã thanh toán và điểm đang lưu trên thẻ. Khách chưa có thẻ vẫn được tính hạng theo giao dịch; giao diện không tạo số dư điểm giả. Chi tiết trang và ảnh minh họa nằm ở Phần 5.
-
-Năm giao dịch lấy theo \nolinkurl{DON_HANG.ThoiGianDat}. Điều kiện lọc dùng khoảng nửa mở từ đầu năm đến trước đầu năm kế tiếp, tránh tính nhầm đơn đúng 00 giờ ngày 01/01 của năm sau. Con trỏ đọc từng \texttt{TongTien}, cộng vào biến \texttt{BIGINT} và tăng số đơn. Cách chọn kiểu tổng tránh tràn khi cộng nhiều giá trị \texttt{INT}. Đơn chờ thanh toán và đơn hết hạn đều được loại ngay trong truy vấn con trỏ.
+Sau khi đóng và giải phóng con trỏ, hàm dùng \texttt{IF} xét hạng theo quy định ở Mục \ref{sec:hang}:
+\begin{itemize}
+    \item \texttt{VVIP}: chi tiêu từ 4.000.000 đồng và có ít nhất 8 đơn đã thanh toán.
+    \item \texttt{VIP}: chi tiêu từ 1.000.000 đồng và có ít nhất 3 đơn đã thanh toán.
+    \item \texttt{THUONG}: các trường hợp còn lại.
+\end{itemize}
+Hạng VVIP được xét trước VIP. Các đơn đang chờ hoặc đã hết hạn không được tính vào chi tiêu. Hạng này được tính từ giao dịch, còn điểm trên thẻ thành viên được đọc từ cột \texttt{Diem}. Ứng dụng sử dụng hàm tại trang thành viên, trình bày ở Mục \ref{sec:n4-membership}.
 
 \lstinputlisting[caption={Hàm xếp hạng thành viên},label={lst:n4-hang}]{code/fn_HangThanhVien.sql}
 
 \subsubsection{Hàm gợi ý ghế trống liên tiếp}
 \label{sec:n4-goiy}
-Hàm \texttt{fn\_GoiYGheLienTiep} nhận mã suất \texttt{@MaSuatChieu} kiểu \texttt{VARCHAR(10)} và số ghế \texttt{@SoGhe} kiểu \texttt{INT}, trả về \texttt{NVARCHAR(50)}. Hàm đọc suất và giờ bắt đầu qua \texttt{v\_SuatChieuThoiGian}, kiểm tra suất tồn tại, chưa bắt đầu và số ghế từ 1 đến 10.
+\textbf{Mục đích và tham số.} Hàm \texttt{fn\_GoiYGheLienTiep} tìm một dãy ghế trống liền nhau trong cùng hàng của một suất chiếu. Hàm nhận \texttt{@MaSuatChieu VARCHAR(10)}, \texttt{@SoGhe INT} và trả về \texttt{NVARCHAR(50)}. Trước khi tìm ghế, hàm kiểm tra suất tồn tại, chưa bắt đầu và số ghế yêu cầu từ 1 đến 10. Giờ bắt đầu suất lấy từ \texttt{v\_SuatChieuThoiGian}.
 
-Một ghế được coi là bận khi có vé của chính suất chiếu đó thuộc đơn đã thanh toán, hoặc thuộc đơn chờ còn hạn. Thời hạn $T$ lấy qua \texttt{fn\_ThoiHanGiuCho()}. Điều kiện còn hạn được thống nhất với thủ tục dọn đơn và sơ đồ ghế của ứng dụng.
+\textbf{Cách thực hiện.} Con trỏ duyệt các ghế đúng phòng và chi nhánh của suất theo \texttt{SoGhe} tăng dần. Một ghế được coi là bận nếu có vé của suất đang xét thuộc đơn đã thanh toán, hoặc thuộc đơn chờ còn thời hạn giữ chỗ. Thời hạn $T$ lấy từ \texttt{fn\_ThoiHanGiuCho()}; điều kiện còn hạn thống nhất với thủ tục dọn đơn:
 \begin{lstlisting}
 DATEADD(MINUTE, @T, dh.ThoiGianDat)
     > CAST(@BayGio AS DATETIME2(0))
 \end{lstlisting}
-Khi hai vế bằng nhau, đơn đã hết hạn giữ chỗ. Ghế của đơn chờ quá hạn được xem là trống ngay cả khi bản ghi vé chưa được thủ tục dọn đơn xóa.
+Tại đúng mốc hết hạn, ghế của đơn chờ được coi là trống. Vé thuộc suất khác không ảnh hưởng đến kết quả.
 
-Con trỏ duyệt ghế trong đúng chi nhánh và phòng, theo \texttt{SoGhe} tăng dần. Mỗi lần lấy một ghế, hàm thực hiện các bước sau.
-\begin{enumerate}
-    \item Nếu ghế bận thì đặt bộ đếm dãy trống về 0.
-    \item Nếu ghế trống tiếp nối số ghế trước trong cùng hàng thì tăng bộ đếm. Khi đổi hàng hoặc thiếu số ghế ở giữa, bắt đầu một dãy mới.
-    \item Khi bộ đếm đạt số ghế yêu cầu, lưu ghế đầu và ghế cuối rồi dừng duyệt.
-    \item Đóng, giải phóng con trỏ và trả dãy đầu tiên tìm được, ví dụ \texttt{B04-B06}. Một ghế trả theo dạng \texttt{A01-A01}. Nếu không có dãy phù hợp thì trả \texttt{NULL}.
-\end{enumerate}
-Việc so hàng và số thứ tự ngăn ghép cuối hàng A với đầu hàng B, đồng thời ngăn ghép \texttt{D02} với \texttt{D04} khi phòng không có \texttt{D03}. Vé của suất khác cùng phòng không làm ghế của suất đang xét bị bận.
+Trong vòng lặp, hàm đếm số ghế trống liên tiếp. Nếu ghế đang xét nối tiếp số ghế trước và cùng hàng thì tăng bộ đếm. Khi gặp ghế bận, sang hàng khác hoặc thiếu một số ghế ở giữa, hàm bắt đầu đếm lại. Vì vậy, hai ghế \texttt{D02} và \texttt{D04} không được ghép thành một dãy nếu phòng không có \texttt{D03}.
+
+Khi đủ số ghế, hàm lưu ghế đầu và ghế cuối rồi thoát vòng lặp. Con trỏ được đóng và giải phóng trước khi trả kết quả. Dãy ghế có dạng \texttt{B04-B06}; yêu cầu một ghế có dạng \texttt{A01-A01}. Nếu không tìm được dãy phù hợp thì trả \texttt{NULL}.
 
 \lstinputlisting[caption={Hàm gợi ý ghế trống liên tiếp},label={lst:n4-goiy}]{code/fn_GoiYGheLienTiep.sql}
 
-\subsubsection{Ví dụ và kết quả kiểm thử}
-Hai tệp \nolinkurl{test_fn_HangThanhVien.sql} và \nolinkurl{test_fn_GoiYGheLienTiep.sql} nằm trong \texttt{sql/tests/}. Dữ liệu được dựng trong giao dịch và \texttt{ROLLBACK} sau khi thử. Kết quả từng ca được giữ trong biến bảng để in sau rollback. Nếu có ca sai hoặc phát sinh lỗi khi dựng dữ liệu, tệp phát \texttt{THROW 50000} để \texttt{sqlcmd -b} trả mã thoát khác 0.
+\subsubsection{Minh họa và kiểm thử}
+Các câu lệnh sau dùng dữ liệu mẫu của nhóm. Khi vừa nạp seed năm 2026 và suất \texttt{SC0012} chưa bắt đầu, ba câu đầu cho kết quả lần lượt là \texttt{VVIP}, \texttt{VIP} và \texttt{B04-B06}. Hai câu cuối minh họa việc kiểm tra tham số đầu vào.
+\begin{lstlisting}
+SELECT dbo.fn_HangThanhVien('ND011', 2026) AS Hang;
+SELECT dbo.fn_HangThanhVien('ND012', 2026) AS Hang;
+SELECT dbo.fn_GoiYGheLienTiep('SC0012', 3) AS GoiY;
+SELECT dbo.fn_HangThanhVien(NULL, 2026) AS LoiKhachHang;
+SELECT dbo.fn_GoiYGheLienTiep('SC0012', 0) AS LoiSoGhe;
+\end{lstlisting}
+Seed tạo \texttt{SC0012} vào ngày mai so với ngày nạp dữ liệu. Nếu suất đã bắt đầu khi chạy lại ví dụ, hàm gợi ý trả thông báo \texttt{Lỗi: suất chiếu đã bắt đầu}. Dãy ghế cũng thay đổi khi có người đặt thêm vé.
+
+Hai tệp \texttt{test\_fn\_HangThanhVien.sql} và \texttt{test\_fn\_GoiYGheLienTiep.sql} trong \texttt{sql/tests/} được chạy trên CSDL thử riêng. Mỗi tệp tạo dữ liệu trong giao dịch, kiểm tra kết quả rồi \texttt{ROLLBACK}. Kết quả gồm 19 ca xếp hạng và 14 ca gợi ý ghế, đều đạt.
 
 \begin{center}
 {\small
@@ -361,23 +362,13 @@ Hai tệp \nolinkurl{test_fn_HangThanhVien.sql} và \nolinkurl{test_fn_GoiYGheLi
 \hline
 \textbf{Hàm} & \textbf{Nội dung kiểm tra} & \textbf{Kết quả} \\
 \hline
-Xếp hạng & Ngưỡng tiền và số đơn, thiếu một điều kiện, bỏ đơn chưa thanh toán, biên đầu/cuối năm, tham số sai và rollback & 19/19 đạt \\
+Xếp hạng & Các ngưỡng tiền và số đơn; lọc trạng thái, biên đầu/cuối năm; tham số không hợp lệ & 19/19 đạt \\
 \hline
-Gợi ý ghế & Vé khác suất, ghế bận ngắt dãy, đổi hàng, thiếu ghế giữa hàng, đơn chờ còn hạn/quá hạn, tham số sai và rollback & 14/14 đạt \\
+Gợi ý ghế & Ghế bận ngắt dãy, đổi hàng, thiếu ghế giữa hàng; vé khác suất; đơn chờ còn hạn/hết hạn; tham số không hợp lệ & 14/14 đạt \\
 \hline
 \end{tabularx}
-\captionof{table}{Kiểm thử hai hàm trên SQL Server 2025 trong CSDL thử riêng}
+\captionof{table}{Kết quả kiểm thử hai hàm}
 }
 \end{center}
-
-Ca lọc trạng thái được dựng sao cho tính nhầm chỉ một đơn chờ hoặc hết hạn sẽ đổi kết quả từ THUONG sang VIP. Các ca lọc năm cũng làm kết quả đổi hạng nếu tính nhầm đơn ngoài năm hoặc bỏ sót đơn đúng đầu năm. Cách chọn dữ liệu này giúp phát hiện sai điều kiện lọc.
-
-Ví dụ dưới đây cho kết quả tương ứng VVIP, VIP và dãy \texttt{B04-B06} khi CSDL vừa nạp bộ seed năm 2026, chưa có thao tác đặt thêm vé và suất \texttt{SC0012} chưa bắt đầu.
-\begin{lstlisting}
-SELECT dbo.fn_HangThanhVien('ND011', 2026) AS Hang;
-SELECT dbo.fn_HangThanhVien('ND012', 2026) AS Hang;
-SELECT dbo.fn_GoiYGheLienTiep('SC0012', 3) AS GoiY;
-\end{lstlisting}
-Seed tạo suất \texttt{SC0012} vào ngày mai so với ngày nạp dữ liệu. Nếu chạy ví dụ sau giờ bắt đầu của suất đó, hàm trả \texttt{Lỗi: suất chiếu đã bắt đầu} thay cho dãy ghế. Kết quả gợi ý còn phụ thuộc trạng thái vé tại thời điểm gọi và chỉ hỗ trợ chọn ghế. Ghế được giữ khi giao dịch tạo đơn và vé thành công.
 
 \endgroup

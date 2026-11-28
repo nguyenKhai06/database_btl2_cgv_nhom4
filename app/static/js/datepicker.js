@@ -5,6 +5,8 @@
     "Tháng 7", "Tháng 8", "Tháng 9", "Tháng 10", "Tháng 11", "Tháng 12",
   ];
   const WEEKDAYS = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
+  const MIN_YEAR = 1900;
+  const MAX_YEAR = 2100;
 
   const pad2 = (n) => String(n).padStart(2, "0");
 
@@ -18,7 +20,7 @@
     const day = Number(m[1]);
     const month = Number(m[2]);
     const year = Number(m[3]);
-    if (month < 1 || month > 12 || year < 1900 || year > 2100) return null;
+    if (month < 1 || month > 12 || year < MIN_YEAR || year > MAX_YEAR) return null;
     const maxDay = new Date(year, month, 0).getDate();
     if (day < 1 || day > maxDay) return null;
     return { year, month, day, iso: toISO(year, month, day), dmy: toDMY(year, month, day) };
@@ -32,7 +34,7 @@
     const month = Number(m[2]);
     const day = Number(m[3]);
     const maxDay = new Date(year, month, 0).getDate();
-    if (month < 1 || month > 12 || day < 1 || day > maxDay) return null;
+    if (year < MIN_YEAR || year > MAX_YEAR || month < 1 || month > 12 || day < 1 || day > maxDay) return null;
     return { year, month, day, iso: text, dmy: toDMY(year, month, day) };
   };
 
@@ -129,8 +131,9 @@
     const todayObj = new Date();
     let viewYear = todayObj.getFullYear();
     let viewMonth = todayObj.getMonth() + 1;
+    let viewMode = "days";
 
-    const renderCalendar = () => {
+    const renderCalendar = (focusSelector) => {
       const selected = parseISO(isoInput.value) || parseDMY(displayInput.value);
       const todayISO = toISO(todayObj.getFullYear(), todayObj.getMonth() + 1, todayObj.getDate());
 
@@ -141,36 +144,100 @@
       const prevBtn = document.createElement("button");
       prevBtn.type = "button";
       prevBtn.className = "cal-nav-btn";
-      prevBtn.setAttribute("aria-label", "Tháng trước");
+      prevBtn.setAttribute("aria-label", viewMode === "months" ? "Năm trước" : "Tháng trước");
+      prevBtn.dataset.calPrev = "";
+      prevBtn.disabled = viewYear === MIN_YEAR && (viewMode === "months" || viewMonth === 1);
       prevBtn.textContent = "‹";
       prevBtn.addEventListener("click", () => {
-        viewMonth -= 1;
-        if (viewMonth < 1) {
-          viewMonth = 12;
+        if (viewMode === "months") {
           viewYear -= 1;
+        } else {
+          viewMonth -= 1;
+          if (viewMonth < 1) {
+            viewMonth = 12;
+            viewYear -= 1;
+          }
         }
-        renderCalendar();
+        renderCalendar("[data-cal-prev]");
       });
 
-      const title = document.createElement("span");
-      title.className = "cal-title";
-      title.textContent = `${MONTH_NAMES[viewMonth - 1]}, ${viewYear}`;
+      let title;
+      if (viewMode === "months") {
+        title = document.createElement("label");
+        title.className = "cal-year-label";
+        title.textContent = "Năm";
+        const yearSelect = document.createElement("select");
+        yearSelect.className = "cal-year-select";
+        yearSelect.setAttribute("aria-label", "Chọn năm");
+        for (let year = MIN_YEAR; year <= MAX_YEAR; year += 1) {
+          const option = document.createElement("option");
+          option.value = String(year);
+          option.textContent = String(year);
+          option.selected = year === viewYear;
+          yearSelect.appendChild(option);
+        }
+        yearSelect.addEventListener("change", () => {
+          viewYear = Number(yearSelect.value);
+          renderCalendar(".cal-year-select");
+        });
+        title.appendChild(yearSelect);
+      } else {
+        title = document.createElement("button");
+        title.type = "button";
+        title.className = "cal-title";
+        title.textContent = `${MONTH_NAMES[viewMonth - 1]}, ${viewYear}`;
+        title.setAttribute("aria-label", "Chọn tháng và năm");
+        title.title = "Chọn tháng và năm";
+        title.addEventListener("click", () => {
+          viewMode = "months";
+          renderCalendar(".cal-year-select");
+        });
+      }
 
       const nextBtn = document.createElement("button");
       nextBtn.type = "button";
       nextBtn.className = "cal-nav-btn";
-      nextBtn.setAttribute("aria-label", "Tháng sau");
+      nextBtn.setAttribute("aria-label", viewMode === "months" ? "Năm sau" : "Tháng sau");
+      nextBtn.dataset.calNext = "";
+      nextBtn.disabled = viewYear === MAX_YEAR && (viewMode === "months" || viewMonth === 12);
       nextBtn.textContent = "›";
       nextBtn.addEventListener("click", () => {
-        viewMonth += 1;
-        if (viewMonth > 12) {
-          viewMonth = 1;
+        if (viewMode === "months") {
           viewYear += 1;
+        } else {
+          viewMonth += 1;
+          if (viewMonth > 12) {
+            viewMonth = 1;
+            viewYear += 1;
+          }
         }
-        renderCalendar();
+        renderCalendar("[data-cal-next]");
       });
 
       header.append(prevBtn, title, nextBtn);
+      if (viewMode === "months") {
+        const monthsGrid = document.createElement("div");
+        monthsGrid.className = "cal-months";
+        MONTH_NAMES.forEach((name, index) => {
+          const monthBtn = document.createElement("button");
+          monthBtn.type = "button";
+          monthBtn.className = "cal-month";
+          monthBtn.dataset.calMonth = String(index + 1);
+          monthBtn.textContent = name;
+          const isSelected = selected?.year === viewYear && selected.month === index + 1;
+          monthBtn.classList.toggle("is-selected", isSelected);
+          monthBtn.setAttribute("aria-pressed", String(isSelected));
+          monthBtn.addEventListener("click", () => {
+            viewMonth = index + 1;
+            viewMode = "days";
+            renderCalendar(".cal-title");
+          });
+          monthsGrid.appendChild(monthBtn);
+        });
+        popover.append(header, monthsGrid);
+        if (focusSelector) popover.querySelector(focusSelector)?.focus({ preventScroll: true });
+        return;
+      }
 
       const wkRow = document.createElement("div");
       wkRow.className = "cal-weekdays";
@@ -207,6 +274,7 @@
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "cal-day is-outside";
+        btn.disabled = py < MIN_YEAR;
         btn.textContent = String(d);
         btn.addEventListener("click", () => pickDate(py, pm, d));
         daysGrid.appendChild(btn);
@@ -237,6 +305,7 @@
       footer.appendChild(todayBtn);
 
       popover.append(header, wkRow, daysGrid, footer);
+      if (focusSelector) popover.querySelector(focusSelector)?.focus({ preventScroll: true });
     };
 
     toggleBtn.addEventListener("click", () => {
@@ -244,6 +313,7 @@
       const isOpening = popover.hidden;
       closeActivePopover();
       if (isOpening) {
+        viewMode = "days";
         const cur = parseISO(isoInput.value) || parseDMY(displayInput.value);
         if (cur) {
           viewYear = cur.year;
@@ -261,7 +331,8 @@
   document.addEventListener("click", (event) => {
     if (!openPopover) return;
     const host = openPopover.closest("[data-date-field]");
-    if (host && !host.contains(event.target)) {
+    // Dùng đường đi ban đầu: nút vừa bấm có thể đã bị gỡ khi dựng lại lịch.
+    if (host && !event.composedPath().includes(host)) {
       closeActivePopover();
     }
   });

@@ -1,5 +1,13 @@
 # Kiểm thử luồng đặt vé N4
 
+## Bộ chọn ngày dùng chung
+
+Từ thư mục gốc repo, chạy `node app/tests/test_datepicker.mjs`. Cần Node.js 22+ và Chrome; script dùng Chrome headless, không cần cài thư viện JavaScript hay SQL Server. Có thể đặt `CGV_CHROME` nếu Chrome ở đường dẫn khác.
+
+Kiểm tra chuyển tháng không đóng lịch, chọn tháng/năm và ngày nhuận, bàn phím, click ra ngoài, nhập ngày và khoảng ngày sai, bố cục 390px. Để kiểm tra thêm trên web local đang chạy với seed: `node app/tests/test_datepicker.mjs --url=http://127.0.0.1:5000`. Chế độ này dùng tài khoản nhân viên mẫu, chỉ thao tác bộ lọc doanh thu và không ghi dữ liệu CSDL. Kết quả và ảnh kiểm tra lưu trong `output/qa/`.
+
+## Luồng đặt vé
+
 Từ thư mục `app/`, chạy kiểm thử không cần SQL:
 
 ```powershell

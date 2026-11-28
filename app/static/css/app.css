@@ -475,9 +475,73 @@ summary:focus-visible,
 }
 
 .cal-title {
+  border: 0;
+  border-radius: 6px;
+  padding: 6px 8px;
+  background: transparent;
+  font-family: inherit;
   font-size: 14px;
   font-weight: 700;
   color: var(--text-main);
+  cursor: pointer;
+}
+
+.cal-title:hover {
+  background-color: var(--line-subtle);
+}
+
+.cal-year-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.cal-year-select {
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background: var(--bg-surface);
+  color: var(--text-main);
+  padding: 5px 8px;
+  font: inherit;
+}
+
+.cal-months {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.cal-month {
+  min-height: 42px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-main);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.cal-month:hover {
+  background-color: var(--line-subtle);
+}
+
+.cal-month.is-selected {
+  background: var(--cgv-red);
+  color: #FFFFFF;
+  font-weight: 700;
+}
+
+.date-popover :is(button, select):focus-visible {
+  outline: 2px solid var(--cgv-red);
+  outline-offset: 2px;
+}
+
+.date-popover button:disabled {
+  opacity: .4;
+  cursor: not-allowed;
 }
 
 .cal-nav-btn {
