@@ -22,6 +22,13 @@ GO
 -- 03: trigger, mỗi file một dòng
 :r 03_triggers/trg_DonHang_TrangThai.sql
 :r 03_triggers/trg_Ve_RangBuoc.sql
+:r 03_triggers/trg_SuatChieu_HopLe.sql
+:r 03_triggers/trg_BoPhim_NgayKhoiChieu.sql
+:r 03_triggers/trg_DinhDangPhim_Xoa.sql
+:r 03_triggers/trg_PhongChieu_LoaiPhong.sql
+:r 03_triggers/trg_NhanVien_PhanCap.sql
+:r 03_triggers/trg_ChiNhanh_QuanLy.sql
+:r 03_triggers/trg_KhachHang_RoiNhau.sql
 :r 03_triggers/trg_SuatChieu_KhongChongLap.sql
 :r 03_triggers/trg_BoPhim_ThoiLuong.sql
 :r 03_triggers/trg_CoMuaCombo_TonKho.sql
