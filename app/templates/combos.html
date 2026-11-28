@@ -1,0 +1,40 @@
+{% extends 'base.html' %}
+{% from '_checkout.html' import steps, totals with context %}
+{% block title %}Chọn combo{% endblock %}
+{% block content %}
+{% if error %}<div class="flash-banner is-danger" role="alert">{{ error }}</div>
+{% else %}
+{{ steps(2) }}
+<div class="section-head"><div><h1 class="page-title">Thêm bắp nước, thêm niềm vui</h1><p class="checkout-subtitle">{{ showtime.TenPhim }} · {{ showtime.TenRap }} · {{ showtime.KhungGioChieu.strftime('%H:%M') }} ngày {{ showtime.NgayChieu.strftime('%d/%m/%Y') }}</p></div></div>
+{% if form_error %}<div class="flash-banner is-danger" role="alert">{{ form_error }}</div>{% endif %}
+<form method="post" id="combo-form" data-ticket-total="{{ order.TongVe }}" data-discount-type="{{ order.LoaiVoucher or '' }}" data-discount-value="{{ order.GiaTriUuDai or 0 }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <div class="combo-layout">
+    <section class="combo-catalog" aria-label="Combo tại rạp">
+      {% for c in catalog %}
+      <article class="combo-card">
+        <img class="combo-art" src="{{ url_for('static', filename='images/combo.svg') }}" alt="" width="120" height="120">
+        <div class="combo-info"><span class="combo-kind">{{ {'DON':'Cho một người','DOI':'Đi cùng nhau','NHOM':'Cả nhóm cùng vui'}.get(c.Loai, c.Loai) }}</span><h2>{{ c.Ten }}</h2><strong class="combo-price">{{ format_vnd(c.Gia) }}</strong><p class="combo-stock">{{ 'Tạm hết hàng' if c.SoLuongTonKho == 0 else 'Còn ' ~ c.SoLuongTonKho ~ ' phần tại rạp' }}</p>
+          <div class="quantity-control" data-quantity-control>
+            <button type="button" data-delta="-1" aria-label="Giảm số lượng {{ c.Ten }}" {% if not c.SoLuongTonKho %}disabled{% endif %}>−</button>
+            <label class="visually-hidden" for="combo-{{ c.MaCombo }}">Số lượng {{ c.Ten }}</label>
+            <input id="combo-{{ c.MaCombo }}" name="combo_{{ c.MaCombo }}" type="number" min="0" max="{{ c.SoLuongTonKho }}" step="1" value="{{ c.SoLuong }}" data-price="{{ c.Gia }}" inputmode="numeric" required {% if not c.SoLuongTonKho %}readonly{% endif %}>
+            <button type="button" data-delta="1" aria-label="Tăng số lượng {{ c.Ten }}" {% if not c.SoLuongTonKho %}disabled{% endif %}>+</button>
+          </div>
+        </div>
+      </article>
+      {% else %}<div class="surface-panel empty-panel"><h2>Rạp chưa có combo để chọn</h2><p>Bạn vẫn có thể tiếp tục thanh toán vé.</p></div>{% endfor %}
+    </section>
+    <aside class="surface-panel checkout-summary" aria-label="Tóm tắt đơn">
+      <span class="order-code">Đơn {{ order.MaDonHang }}</span><h2>Đơn của bạn</h2><p>Ghế: {% for t in order.tickets %}{{ t.SoGhe }}{{ ', ' if not loop.last }}{% endfor %}</p>
+      <p class="checkout-countdown">Giữ ghế trong <strong id="pay-countdown" data-seconds="{{ order.ConLaiGiay }}">{{ '%02d:%02d'|format(order.ConLaiGiay // 60, order.ConLaiGiay % 60) }}</strong></p>
+      {{ totals(order) }}
+      <p class="order-muted pay-note">Tạm tính theo lựa chọn. Tiếp tục để cập nhật đơn, thời hạn giữ ghế không thay đổi.</p>
+      <button type="submit" class="btn-cgv-primary w-100">Tiếp tục thanh toán</button>
+      <button type="submit" class="checkout-skip" id="skip-combos">Không chọn combo, tiếp tục</button>
+    </aside>
+  </div>
+</form>
+{% endif %}
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/checkout.js') }}" defer></script><script src="{{ url_for('static', filename='js/booking.js') }}" defer></script>{% endblock %}

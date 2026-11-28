@@ -34,6 +34,10 @@ from booking import (
     parse_seat_choices,
     pay_order,
     price_table,
+    combo_catalog,
+    owned_promotions,
+    save_combos,
+    apply_promotion,
     upcoming_showtimes,
 )
 from db import CONN_STR, execute, parse_error, query
@@ -226,7 +230,7 @@ def template_helpers():
 # Giống cgv.vn: ai cũng xem được phim, rạp, suất chiếu; bấm vào một suất để đặt vé thì phải đăng nhập.
 PUBLIC_ENDPOINTS = {"login", "static", "health", "home", "film_detail", "cinemas", "cinema_detail"}
 STAFF_ENDPOINTS = {"index", "stats", "add_showtime", "edit_showtime", "delete_showtime", "room_schedule_api"}
-CUSTOMER_ENDPOINTS = {"order_detail", "my_tickets", "membership"}
+CUSTOMER_ENDPOINTS = {"order_detail", "my_tickets", "membership", "order_combos", "order_promotion"}
 
 
 @app.before_request
@@ -978,7 +982,7 @@ def book_showtime(ma):
             form_error, status = friendly_booking_error(code, message), 409
         else:
             flash(f"Đã giữ {len(choices)} ghế cho bạn. Hãy thanh toán trước khi hết giờ giữ chỗ.", "success")
-            return redirect(url_for("order_detail", ma=order_code), code=303)
+            return redirect(url_for("order_combos", ma=order_code), code=303)
 
     try:
         if request.method == "GET":
@@ -1017,35 +1021,125 @@ def suggest_for_booking(ma):
     return jsonify(seats=sorted(seats), message=f"Gợi ý {display}", raw=text)
 
 
+def _payment_state_response(order):
+    """Cùng quyết định cho trạng thái trước và sau lệnh thanh toán."""
+    if order['TrangThai'] == 'DA_THANH_TOAN':
+        flash('Đơn đã được thanh toán. Vé của bạn đã sẵn sàng.', 'success')
+        return redirect(url_for('order_detail', ma=order['MaDonHang']), code=303), None
+    if order['TrangThai'] == 'HET_HAN' or order['ConLaiGiay'] <= 0:
+        return None, friendly_booking_error(51008, '')
+    return None, None
+
+
 @app.route("/don-hang/<ma>", methods=["GET", "POST"])
 def order_detail(ma):
     user = current_user()
     pay_error = None
     status = 200
-    if request.method == "POST":
-        method = request.form.get("phuong_thuc", "").strip().upper()
-        try:
-            pay_order(ma, user["ma"], method)
-        except BookingError as exc:
-            pay_error, status = str(exc), 422
-        except pyodbc.Error as error:
-            code, message = parse_error(error)
-            pay_error, status = friendly_booking_error(code, message), 409
-        else:
-            flash("Thanh toán thành công. Vé của bạn đã sẵn sàng.", "success")
-            return redirect(url_for("order_detail", ma=ma), code=303)
     try:
         cleanup_expired_orders()
         order = get_order(ma, user["ma"])
         if order is None:
             abort(404)
+    except pyodbc.Error as error:
+        return render_template("order.html", order=None, error=_public_error(error)), 503
+    if request.method == "POST":
+        response, pay_error = _payment_state_response(order)
+        if response is not None:
+            return response
+        if pay_error:
+            status = 409
+        else:
+            method = request.form.get("phuong_thuc", "").strip().upper()
+            try:
+                if len(request.form.getlist('expected_total')) != 1:
+                    raise BookingError('Vui lòng tải lại trang để xác nhận tổng tiền thanh toán.')
+                pay_order(ma, user["ma"], method, request.form['expected_total'])
+            except BookingError as exc:
+                pay_error, status = str(exc), 422
+            except pyodbc.Error as error:
+                code, message = parse_error(error)
+                if code == 54104:
+                    abort(404)
+                pay_error, status = friendly_booking_error(code, message), 409
+            else:
+                flash("Thanh toán thành công. Vé của bạn đã sẵn sàng.", "success")
+                return redirect(url_for("order_detail", ma=ma), code=303)
+    try:
+        order = get_order(ma, user["ma"])
+        if order is None:
+            abort(404)
+        if request.method == 'POST':
+            response, state_error = _payment_state_response(order)
+            if response is not None:
+                return response
+            if state_error:
+                pay_error, status = state_error, 409
         showtime = get_showtime(order["tickets"][0]["MaSuatChieu"]) if order["tickets"] else None
+        promotions = owned_promotions(ma, user["ma"]) if order["TrangThai"] == 'CHO_THANH_TOAN' else []
     except pyodbc.Error as error:
         return render_template("order.html", order=None, error=_public_error(error)), 503
     return render_template(
         "order.html", order=order, showtime=showtime, pay_error=pay_error,
+        promotions=promotions,
         payment_methods=PAYMENT_METHODS, order_status=ORDER_STATUS, ticket_types=TICKET_TYPES, error=None,
     ), status
+
+
+@app.route("/don-hang/<ma>/combo", methods=["GET", "POST"])
+def order_combos(ma):
+    user = current_user()
+    order = None
+    form_error, status = None, 200
+    try:
+        cleanup_expired_orders()
+        order = get_order(ma, user["ma"])
+        if order is None:
+            abort(404)
+        if order['TrangThai'] != 'CHO_THANH_TOAN' or order['ConLaiGiay'] <= 0:
+            return redirect(url_for('order_detail', ma=ma), code=303)
+        if request.method == 'POST':
+            try:
+                save_combos(ma, user['ma'], request.form)
+            except BookingError as error:
+                form_error, status = str(error), 422
+            except pyodbc.Error as error:
+                code, message = parse_error(error)
+                if code == 54104:
+                    abort(404)
+                form_error, status = friendly_booking_error(code, message), 409
+            else:
+                return redirect(url_for('order_detail', ma=ma), code=303)
+        catalog = combo_catalog(ma, user['ma'])
+        if form_error:
+            for item in catalog:
+                raw = request.form.get('combo_' + item['MaCombo'], '')
+                if raw.isascii() and raw.isdigit() and len(raw) <= 10 and int(raw) <= 2147483647:
+                    item['SoLuong'] = int(raw)
+        showtime = get_showtime(order['tickets'][0]['MaSuatChieu']) if order['tickets'] else None
+    except pyodbc.Error as error:
+        return render_template('combos.html', error=_public_error(error), order=None), 503
+    return render_template('combos.html', order=order, catalog=catalog, showtime=showtime,
+                           form_error=form_error, error=None), status
+
+
+@app.post('/don-hang/<ma>/khuyen-mai')
+def order_promotion(ma):
+    try:
+        order = get_order(ma, current_user()['ma'])
+        if order is None:
+            abort(404)
+        if len(request.form.getlist('khuyen_mai')) != 1:
+            raise BookingError('Hãy chọn một ưu đãi hoặc Không dùng ưu đãi.')
+        apply_promotion(ma, current_user()['ma'], request.form.get('khuyen_mai', ''))
+    except BookingError as error:
+        flash(str(error), 'danger')
+    except pyodbc.Error as error:
+        code, message = parse_error(error)
+        if code == 54104:
+            abort(404)
+        flash(friendly_booking_error(code, message), 'danger')
+    return redirect(url_for('order_detail', ma=ma), code=303)
 
 
 @app.get("/ve-cua-toi")

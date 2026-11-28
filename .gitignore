@@ -13,6 +13,7 @@ Thumbs.db
 
 # latex
 report/build/
+report/report.pdf
 *.aux
 *.fdb_latexmk
 *.fls

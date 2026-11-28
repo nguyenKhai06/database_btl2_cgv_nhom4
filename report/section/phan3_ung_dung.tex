@@ -1,1 +1,169 @@
-\canbosung{Trình bày ứng dụng web (Python, Flask, pyodbc) kết nối CSDL CGV\_Nhom4: cách kết nối, màn hình 3.1 (thêm, sửa, xóa suất chiếu gọi thủ tục câu 2.1), màn hình 3.2 (danh sách suất chiếu gọi sp\_TraCuuSuatChieu, tìm kiếm, sắp xếp, sửa/xóa từ danh sách), màn hình 3.3 (thống kê doanh thu gọi sp\_ThongKeDoanhThuPhim, gợi ý ghế gọi fn\_GoiYGheLienTiep); cách hiển thị thông báo lỗi theo mã lỗi; ảnh chụp màn hình.}
+\begingroup
+\sloppy
+\subsection{Công nghệ sử dụng và kết nối CSDL}
+Nhóm xây dựng ứng dụng web bằng Python và Flask, giao diện dùng Jinja và Bootstrap. Ứng dụng kết nối đến CSDL \texttt{CGV\_Nhom4} trên SQL Server 2025 qua thư viện \texttt{pyodbc} và ODBC Driver 18. Cấu hình kết nối được lưu trong \texttt{app/.env}; trên máy thử nghiệm, nhóm sử dụng Windows Authentication.
+
+Ứng dụng gồm ba màn hình theo yêu cầu: thêm, sửa và xóa suất chiếu; tra cứu lịch chiếu; thống kê doanh thu và gợi ý ghế. Các thao tác thêm, sửa, xóa gọi thủ tục câu 2.1; tra cứu và thống kê gọi thủ tục câu 2.3; gợi ý ghế gọi hàm câu 2.4. Dữ liệu hiển thị được lấy từ CSDL.
+
+\begin{center}
+{\small
+\begin{tabularx}{\textwidth}{|L{3.5cm}|Y|}
+\hline
+\textbf{Tệp hoặc mô-đun} & \textbf{Chức năng} \\
+\hline
+\texttt{app.py}, \texttt{templates/} & Tiếp nhận yêu cầu, kiểm tra biểu mẫu và hiển thị giao diện. \\
+\hline
+\texttt{db.py} & Kết nối SQL Server, thực hiện truy vấn và quản lý giao dịch. \\
+\hline
+\texttt{showtimes.py}, \texttt{stats.py} & Xử lý dữ liệu cho các màn hình lịch chiếu, doanh thu và gợi ý ghế. \\
+\hline
+\texttt{auth.py}, \texttt{booking.py} & Đăng nhập, phân quyền và các thao tác đặt vé của khách hàng. \\
+\hline
+\end{tabularx}
+\captionof{table}{Các thành phần chính của ứng dụng}
+}
+\end{center}
+
+Các câu lệnh nhận tham số riêng, không ghép dữ liệu nhập vào chuỗi SQL. Khi có lỗi, giao dịch ghi được rollback và thông báo từ thủ tục hoặc trigger được chuyển lên giao diện. Thời gian suất chiếu lấy từ \texttt{v\_SuatChieuThoiGian}; thời hạn giữ ghế lấy từ \texttt{fn\_ThoiHanGiuCho()}.
+
+\subsection{Màn hình 3.1: Thêm, sửa và xóa suất chiếu}
+\label{sec:n4-crud}
+Màn hình thao tác trên bảng \texttt{SUAT\_CHIEU}, cùng bảng được chọn ở câu 2.1. Form Thêm nằm tại \texttt{/suat-chieu/them}, form Sửa tại \nolinkurl{/suat-chieu/<ma>/sua}. Phim, chi nhánh và phòng được chọn bằng hộp chọn; ngày và giờ dùng ô chọn ngày, giờ. Nhân viên chỉ được thao tác với suất thuộc chi nhánh mình.
+
+Thêm, sửa và xóa lần lượt gọi ba thủ tục dưới đây. Mỗi dấu \texttt{?} là một vị trí truyền tham số của ODBC; \texttt{pyodbc} gắn các giá trị từ biểu mẫu vào các vị trí đó khi thực hiện lệnh. Thứ tự của Thêm và Sửa là mã suất, mã phim, mã chi nhánh, mã phòng, ngày chiếu, giờ bắt đầu, định dạng và lồng tiếng. Xóa chỉ truyền mã suất.
+\begin{lstlisting}
+EXEC dbo.sp_SuatChieu_Them ?, ?, ?, ?, ?, ?, ?, ?
+EXEC dbo.sp_SuatChieu_Sua  ?, ?, ?, ?, ?, ?, ?, ?
+EXEC dbo.sp_SuatChieu_Xoa  ?
+\end{lstlisting}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{images/n4/31_them_suat.png}
+\caption{Form thêm suất chiếu và lịch sử dụng phòng}
+\label{fig:n4-them}
+\end{figure}
+
+Lịch phòng bên cạnh form giúp người dùng đối chiếu các suất đã có trước khi chọn giờ. Khi sửa suất, ứng dụng giữ nguyên độ chính xác đến giây của giờ bắt đầu. Trước khi mở form Sửa, ứng dụng gọi \texttt{sp\_XuLyDonQuaHan} để dọn các đơn đã hết thời gian giữ chỗ.
+
+Nếu suất có vé đã thanh toán hoặc vé đang giữ còn hạn, form khóa các thông tin lịch chiếu và nút Xóa; người dùng chỉ được đổi Lồng tiếng. Thông báo trên form nêu số vé đã bán và số vé đang giữ. Quyền chi nhánh được kiểm tra lại ở phía máy chủ trước khi gọi thủ tục.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{images/n4/31_sua_khoa.png}
+\caption{Form sửa suất đã có vé}
+\label{fig:n4-sua}
+\end{figure}
+
+Thông báo lỗi được đặt cạnh ô nhập có liên quan. Chẳng hạn, \texttt{52002} ứng với mã suất bị trùng, \texttt{52005} ứng với ngày chiếu và \texttt{52007} ứng với giờ chiếu không hợp lệ hoặc chồng lịch. Lỗi \texttt{52010} được hiển thị chung trên form khi không được sửa lịch của suất có vé; lỗi \texttt{52011} hiển thị trong hộp xác nhận xóa. Khi lưu thành công, ứng dụng trở về danh sách đúng ngày của suất vừa lưu.
+
+\subsection{Màn hình 3.2: Tra cứu và quản lý lịch chiếu}
+\label{sec:n4-schedule}
+Trang \texttt{/quan-ly} hiển thị danh sách suất chiếu bằng cách gọi \texttt{sp\_TraCuuSuatChieu}. Người dùng nhập năm tiêu chí: phim, chi nhánh, định dạng, từ ngày và đến ngày. Các lựa chọn Tất cả được truyền thành \texttt{NULL}. Kết quả cho biết phim, rạp, phòng, ngày, giờ bắt đầu/kết thúc, định dạng, lồng tiếng và số vé đã bán.
+
+Người dùng có thể chọn nhanh ngày trên dải ngày, sắp xếp theo tiêu đề cột và chọn một suất để sửa hoặc xóa. Thao tác Sửa mở lại form của màn 3.1. Khi xóa từ danh sách, ứng dụng giữ bộ lọc để người dùng tiếp tục tra cứu.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{images/n4/32_lich_chieu.png}
+\caption{Bảng kết quả tra cứu lịch chiếu}
+\label{fig:n4-lich}
+\end{figure}
+
+Ngoài dạng bảng, màn hình có lưới giờ nhóm các suất theo phòng. Mỗi suất hiển thị giờ chiếu và số vé đã bán trên tổng số ghế. Chọn một suất sẽ mở thông tin chi tiết; chọn khoảng trống ở phòng thuộc chi nhánh mình sẽ mở form Thêm với phòng và giờ đã điền sẵn.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{images/n4/32_lich_chieu_1.png}
+\caption{Lịch chiếu ở chế độ lưới giờ theo phòng}
+\label{fig:n4-luoi}
+\end{figure}
+
+Ứng dụng kiểm tra khoảng ngày trước khi truy vấn. Nếu từ ngày lớn hơn đến ngày hoặc ngày không hợp lệ, màn hình báo lỗi và giữ kết quả tìm hợp lệ trước đó nếu có. Trường hợp không có suất phù hợp, màn hình hiển thị thông báo và nút đặt lại bộ lọc.
+
+\subsection{Màn hình 3.3: Thống kê doanh thu và gợi ý ghế}
+\label{sec:n4-stats}
+\subsubsection{Thống kê doanh thu theo phim}
+Trang doanh thu gọi \texttt{sp\_ThongKeDoanhThuPhim}, thủ tục còn lại của câu 2.3. Người dùng chọn khoảng ngày, chi nhánh và số vé tối thiểu. Kết quả gồm phim, số suất, số vé đã bán và doanh thu vé. Doanh thu được định dạng theo đồng Việt Nam và có thanh so sánh giữa các phim.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{images/n4/33_doanh_thu.png}
+\caption{Thống kê doanh thu vé theo phim}
+\label{fig:n4-doanhthu}
+\end{figure}
+
+Khoảng ngày và số vé tối thiểu được kiểm tra trước khi gọi thủ tục. Số vé phải là số nguyên không âm trong miền \texttt{INT}. Nếu không có kết quả, trang hiển thị thông báo không có dữ liệu. Trang này chỉ dành cho nhân viên.
+
+\subsubsection{Gợi ý ghế trống liên tiếp}
+Trang Tìm ghế cho nhân viên chọn suất và số ghế liền nhau cần tìm, từ 1 đến 10. Ứng dụng dọn đơn quá hạn rồi đọc sơ đồ ghế, phân biệt ghế trống, ghế đang giữ và ghế đã bán.
+
+Khi bấm Gợi ý, ứng dụng gọi \texttt{fn\_GoiYGheLienTiep} của câu 2.4 với mã suất và số ghế đã nhập. Dãy ghế trả về được đối chiếu với sơ đồ vừa đọc; chỉ tô sáng nếu toàn bộ dãy vẫn trống. Nếu có ghế đổi trạng thái, người dùng được thông báo để tìm lại.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{images/n4/33_goi_y_ghe.png}
+\caption{Gợi ý dãy ghế trống trên sơ đồ phòng chiếu}
+\label{fig:n4-goiy}
+\end{figure}
+
+Kết quả \texttt{NULL} được hiển thị thành thông báo không có dãy phù hợp. Tham số sai hoặc lỗi tải sơ đồ được báo riêng. Hàm này cũng được gọi ở trang đặt vé của khách. Việc gợi ý chưa giữ ghế; ghế được giữ sau khi tạo đơn và vé thành công.
+
+\subsection{Đăng nhập và các chức năng đặt vé}
+Ứng dụng có thêm phần khách hàng để minh họa việc đặt vé trên CSDL của nhóm. Người chưa đăng nhập vẫn được xem phim, rạp và suất chiếu. Khi chọn suất để đặt vé, người dùng phải đăng nhập bằng email hoặc số điện thoại; đăng nhập xong sẽ trở lại suất đã chọn. Thông tin tài khoản lấy từ \texttt{NGUOI\_DUNG}; vai trò được xác định qua \texttt{KHACH\_HANG} và \texttt{NHAN\_VIEN}.
+
+Nhân viên vào trang quản lý và chỉ được thêm, sửa, xóa suất của chi nhánh mình. Khách hàng đặt vé và xem các đơn của chính mình trong Vé của tôi. Quyền truy cập được kiểm tra ở phía máy chủ trước khi đọc hoặc ghi dữ liệu của đơn.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{images/n4/khach_dat_ve.png}
+\caption{Chọn ghế và loại vé của khách hàng}
+\label{fig:n4-booking}
+\end{figure}
+
+\subsubsection{Thông tin thành viên}
+\label{sec:n4-membership}
+Trang \texttt{/thanh-vien} hiển thị thẻ, ngày đăng ký, điểm hiện có, chi tiêu và số đơn đã thanh toán trong năm của khách đang đăng nhập. Hạng được lấy từ \texttt{fn\_HangThanhVien}; điểm được đọc từ \texttt{THE\_THANH\_VIEN.Diem}. Khách chưa có thẻ nhận thông báo Chưa có thẻ. Phần điểm hiện chỉ dùng để hiển thị, chưa có chức năng tự cộng hoặc đổi điểm khi thanh toán.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{images/n4/thanh_vien.png}
+\caption{Thông tin thẻ và hạng thành viên}
+\label{fig:n4-thanh-vien}
+\end{figure}
+
+\subsubsection{Chọn combo và xem đơn hàng}
+Luồng đặt vé gồm Chọn ghế $\rightarrow$ Chọn combo $\rightarrow$ Thanh toán. Sau khi khách giữ ghế, ứng dụng tạo đơn chờ và các vé trong cùng một giao dịch. Thời hạn giữ ghế tính từ giờ đặt trên SQL Server và được hiển thị bằng đồng hồ đếm ngược. Quay lại sửa combo vẫn dùng cùng mã đơn và không kéo dài thời hạn này.
+
+Danh mục combo lấy từ các combo được bán tại chi nhánh của suất. Khách có thể tăng, giảm số lượng hoặc bỏ qua bước này. Khi lưu, ứng dụng kiểm tra số lượng nguyên không âm và tồn kho hiện tại; giá lấy từ CSDL. Lựa chọn combo chỉ được ghi nhận vào đơn, kho được trừ khi thanh toán thành công.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{images/n4/chon_combo.png}
+\caption{Chọn combo và xem tạm tính đơn hàng}
+\label{fig:n4-combo}
+\end{figure}
+
+Trang thanh toán hiển thị tiền vé, tiền combo, mức giảm và tổng thanh toán theo \texttt{v\_TongTienDon}. Khách có thể quay lại chỉnh sửa combo. Đơn đã thanh toán hiển thị tổng tiền được trigger chốt trong \texttt{DON\_HANG.TongTien}.
+
+\subsubsection{Ưu đãi và thanh toán}
+Mỗi đơn được chọn một voucher hoặc một thẻ quà tặng mà khách đã nhận. Ưu đãi phải còn hạn theo ngày đặt đơn. Ưu đãi đã dùng hoặc đang gắn với đơn khác sẽ bị từ chối. Các mục không dùng được bị khóa kèm lý do. Chọn hoặc bỏ ưu đãi sẽ tự cập nhật tổng tiền.
+
+Voucher phần trăm hoặc tiền cố định làm giảm tiền theo công thức của view; mức giảm cố định không vượt tổng đơn. Thẻ quà chỉ ghi nhận nội dung quà tặng, không trừ tiền thanh toán và không tự tạo thêm combo để trừ kho.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{images/n4/thanh_toan_uu_dai.png}
+\caption{Thanh toán với thẻ quà tặng}
+\label{fig:n4-thanh-toan}
+\end{figure}
+
+Trước khi thanh toán, ứng dụng kiểm tra lại chủ sở hữu, trạng thái, thời hạn, tồn kho và tổng tiền trong cùng giao dịch. Nếu giá combo hoặc giá trị ưu đãi đã thay đổi, ứng dụng hiển thị tổng mới và yêu cầu khách xác nhận lại. Đơn đã thanh toán được chuyển về hóa đơn khi gửi lại biểu mẫu; kho không bị trừ lần nữa.
+
+Các thao tác lưu combo, áp ưu đãi và thanh toán được thử lại tối đa ba lần khi SQL Server báo deadlock \texttt{1205}. Mỗi lần chạy lại cả giao dịch và các bước kiểm tra. Nếu vẫn lỗi hoặc gặp lỗi khác, ứng dụng thông báo cho người dùng; các thay đổi không thành công được rollback.
+
+Các mã phụ trợ của ứng dụng dùng dải \texttt{54000--54999} dành cho N4: \texttt{54101--54103} cho suất, ghế hoặc bảng giá không hợp lệ; \texttt{54104} khi không tìm thấy đơn của khách; \texttt{54105} khi đơn không còn chờ; \texttt{54106} khi ưu đãi không thuộc khách; \texttt{54107} khi ưu đãi đã dùng hoặc gắn ở đơn khác; \texttt{54108} khi tổng tiền thay đổi. Lỗi từ thủ tục và trigger của các phần trước cũng được chuyển thành thông báo trên giao diện.
+
+Thanh toán hiện là mô phỏng. Ứng dụng chưa có hủy/hoàn tiền và chưa xét giá ngày lễ; giá vé hiện phân biệt ngày thường và cuối tuần theo \texttt{fn\_LoaiNgay}. CSDL chưa lưu đơn giá combo theo lịch sử, nên đơn đã trả chỉ liệt kê tên, số lượng combo và tổng đã chốt.
+
+\endgroup

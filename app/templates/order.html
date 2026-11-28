@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from '_checkout.html' import steps, totals with context %}
 {% block title %}Đơn {{ order.MaDonHang if order else '' }}{% endblock %}
 {% block content %}
 {% if error %}
@@ -6,6 +7,7 @@
 {% else %}
 {% set pending = order.TrangThai == 'CHO_THANH_TOAN' and order.ConLaiGiay > 0 %}
 <a class="back-nav-link" href="{{ url_for('my_tickets') }}">Vé của tôi</a>
+{{ steps(3) }}
 <div class="order-grid">
   <section class="order-ticket" aria-labelledby="order-title">
     <div class="order-ticket-main">
@@ -38,7 +40,11 @@
           {% endfor %}
         </tbody>
       </table>
-      <div class="order-total"><span>Tổng tiền</span><strong>{{ format_vnd(order.TongTien) }}</strong></div>
+      {% if order.combos %}
+      <h2 class="checkout-lines-title">Bắp nước đã chọn</h2>
+      {% for c in order.combos %}<div class="checkout-combo-line"><span>{{ c.Ten }} × {{ c.SoLuong }}</span>{% if pending %}<strong>{{ format_vnd(c.ThanhTien) }}</strong>{% endif %}</div>{% endfor %}
+      {% endif %}
+      {{ totals(order) }}
     </div>
     {% endif %}
   </section>
@@ -54,8 +60,27 @@
       <span class="status-chip is-pending">Đang giữ ghế</span>
       <h2 class="order-side-title">Thanh toán trong <span class="countdown" data-seconds="{{ order.ConLaiGiay }}" id="pay-countdown">{{ '%02d:%02d'|format(order.ConLaiGiay // 60, order.ConLaiGiay % 60) }}</span></h2>
       {% if pay_error %}<div class="flash-banner is-danger" role="alert"><span>{{ pay_error }}</span></div>{% endif %}
+      <a class="checkout-edit-combos" href="{{ url_for('order_combos', ma=order.MaDonHang) }}">← Chỉnh sửa combo</a>
+      <section class="checkout-promotions" aria-labelledby="promotion-title">
+        <h3 id="promotion-title">Voucher & Quà tặng</h3>
+        <form method="post" action="{{ url_for('order_promotion', ma=order.MaDonHang) }}" id="promotion-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <label class="promotion-option"><input type="radio" name="khuyen_mai" value="" {% if not order.MaKhuyenMai %}checked{% endif %}><span>Không dùng ưu đãi</span></label>
+          {% for p in promotions %}
+          <label class="promotion-option {% if p.LyDo %}is-unavailable{% endif %}">
+            <input type="radio" name="khuyen_mai" value="{{ p.MaKhuyenMai }}" {% if p.LyDo %}disabled{% elif order.MaKhuyenMai == p.MaKhuyenMai %}checked{% endif %}>
+            <span><small>{{ 'THẺ QUÀ TẶNG' if p.ThongTinQua else 'VOUCHER' }} · {{ p.MaKhuyenMai }}</small><strong>{{ p.Ten }}</strong><span>{{ p.ThongTinQua or p.MoTa or ('Giảm ' ~ p.GiaTriUuDai ~ '%' if p.LoaiVoucher == 'PHAN_TRAM' else 'Giảm ' ~ format_vnd(p.GiaTriUuDai)) }}</span>{% if p.ThongTinQua %}<em>Quà tặng kèm, không trừ tiền thanh toán.</em>{% endif %}<small>Hạn {{ p.NgayBatDau.strftime('%d/%m/%Y') }} – {{ p.NgayKetThuc.strftime('%d/%m/%Y') }}</small>{% if p.LyDo %}<em>{{ p.LyDo }}</em>{% endif %}</span>
+          </label>
+          {% else %}<p class="order-muted">Bạn chưa có voucher hoặc thẻ quà tặng.</p>{% endfor %}
+          <p class="order-muted pay-note">Mỗi đơn chọn một voucher hoặc thẻ quà tặng. Chọn Không dùng ưu đãi để bỏ lựa chọn trước đó.</p>
+          <p class="order-muted pay-note" data-auto-promotion-note hidden>Ưu đãi tự cập nhật khi bạn chọn.</p>
+          <p class="order-muted pay-note" data-promotion-status role="status" hidden>Đang cập nhật ưu đãi…</p>
+          <button type="submit" class="btn-cgv-outline w-100" data-promotion-submit>Cập nhật ưu đãi</button>
+        </form>
+      </section>
       <form method="post" action="{{ url_for('order_detail', ma=order.MaDonHang) }}" id="pay-form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="expected_total" value="{{ order.TongTien }}">
         <fieldset class="pay-methods">
           <legend class="field-label">Phương thức thanh toán</legend>
           {% for code, label in payment_methods.items() %}
@@ -84,5 +109,6 @@
 {% endif %}
 {% endblock %}
 {% block scripts %}
+<script src="{{ url_for('static', filename='js/checkout.js') }}" defer></script>
 <script src="{{ url_for('static', filename='js/booking.js') }}" defer></script>
 {% endblock %}
