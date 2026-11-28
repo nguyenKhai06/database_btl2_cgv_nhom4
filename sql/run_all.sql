@@ -29,6 +29,8 @@ GO
 :r 03_triggers/trg_NhanVien_PhanCap.sql
 :r 03_triggers/trg_ChiNhanh_QuanLy.sql
 :r 03_triggers/trg_KhachHang_RoiNhau.sql
+:r 03_triggers/trg_PhongChieu_XoaCuoi.sql
+:r 03_triggers/trg_Ghe_XoaCuoi.sql
 :r 03_triggers/trg_SuatChieu_KhongChongLap.sql
 :r 03_triggers/trg_BoPhim_ThoiLuong.sql
 :r 03_triggers/trg_CoMuaCombo_TonKho.sql
