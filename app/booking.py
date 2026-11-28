@@ -9,10 +9,14 @@
   3. Quá T phút mà chưa thanh toán: sp_XuLyDonQuaHan chuyển đơn sang HET_HAN, vé bị xóa, ghế mở lại.
 Giờ suất chiếu chỉ lấy từ dbo.v_SuatChieuThoiGian.
 """
+import json
 import re
 from datetime import date
+from time import sleep
 
-from db import execute_returning, query
+import pyodbc
+
+from db import execute_returning, parse_error, query
 
 TICKET_TYPES = {"NGUOI_LON": "Người lớn", "HSSV": "HSSV", "TRE_EM": "Trẻ em"}
 PAYMENT_METHODS = {"TIEN_MAT": "Tiền mặt tại quầy", "THE": "Thẻ ngân hàng", "MOMO": "Ví MoMo", "ZALOPAY": "ZaloPay"}
@@ -148,10 +152,14 @@ SELECT @MaDH AS MaDonHang;
 
 ORDER_SQL = """
 SELECT dh.MaDonHang, dh.TrangThai, dh.ThoiGianDat, dh.PhuongThucThanhToan, dh.TongTien, dh.MaKhachHang,
+       dh.MaKhuyenMai, km.Ten AS TenKhuyenMai, km.ThongTinQua, km.LoaiVoucher, km.GiaTriUuDai,
+       totals.TongVe, totals.TongCombo, totals.MucGiam,
        DATEADD(MINUTE, dbo.fn_ThoiHanGiuCho(), dh.ThoiGianDat) AS HanThanhToan,
        DATEDIFF(SECOND, CAST(SYSDATETIME() AS DATETIME2(0)),
                 DATEADD(MINUTE, dbo.fn_ThoiHanGiuCho(), dh.ThoiGianDat)) AS ConLaiGiay
 FROM dbo.DON_HANG AS dh
+JOIN dbo.v_TongTienDon AS totals ON totals.MaDonHang = dh.MaDonHang
+LEFT JOIN dbo.KHUYEN_MAI AS km ON km.MaKhuyenMai = dh.MaKhuyenMai
 WHERE dh.MaDonHang = ? AND dh.MaKhachHang = ?
 """
 
@@ -183,15 +191,128 @@ WHERE dh.MaKhachHang = ?
 ORDER BY dh.ThoiGianDat DESC, dh.MaDonHang DESC
 """
 
-# OUTPUT ... INTO thay cho @@ROWCOUNT, vì bảng có trigger và trigger còn ghi tiếp vào VE, DON_HANG.
-PAY_SQL = """
+# Chung cho các lệnh ghi: khóa đơn tới lúc commit, kiểm tra chủ sở hữu và hạn bằng giờ SQL.
+ORDER_EDIT_GUARD = """
 SET NOCOUNT ON;
+SET XACT_ABORT ON;
+DECLARE @DH VARCHAR(10) = ?, @KH VARCHAR(10) = ?;
+DECLARE @NgayDat DATETIME2(0), @TrangThai VARCHAR(14);
+SELECT @NgayDat = ThoiGianDat, @TrangThai = TrangThai
+FROM dbo.DON_HANG WITH (UPDLOCK, HOLDLOCK)
+WHERE MaDonHang = @DH AND MaKhachHang = @KH;
+IF @NgayDat IS NULL THROW 54104, N'Đơn hàng: không tìm thấy đơn của bạn', 1;
+IF @TrangThai <> 'CHO_THANH_TOAN' THROW 54105, N'Đơn hàng: không còn chờ thanh toán', 1;
+IF DATEADD(MINUTE, dbo.fn_ThoiHanGiuCho(), @NgayDat) <= CAST(SYSDATETIME() AS DATETIME2(0))
+    THROW 51008, N'Đơn hàng: đã hết thời gian giữ ghế', 1;
+"""
+
+# Khóa tồn kho theo mã combo trước khi trigger kiểm tra/trừ; hai đơn không cùng đọc phần cuối.
+PAY_SQL = ORDER_EDIT_GUARD + """
+DECLARE @PT VARCHAR(8) = ?, @DaXem INT = ?, @CN VARCHAR(10), @CB VARCHAR(10), @Ton INT;
+SELECT @CN = MIN(MaChiNhanh) FROM dbo.VE WHERE MaDonHang = @DH;
+DECLARE stock_cursor CURSOR LOCAL FAST_FORWARD FOR
+    SELECT MaCombo FROM dbo.CO_MUA_COMBO WHERE MaDonHang = @DH ORDER BY MaCombo;
+OPEN stock_cursor;
+FETCH NEXT FROM stock_cursor INTO @CB;
+WHILE @@FETCH_STATUS = 0
+BEGIN
+    SELECT @Ton = SoLuongTonKho FROM dbo.DUOC_BAN_TAI WITH (UPDLOCK, HOLDLOCK)
+    WHERE MaChiNhanh = @CN AND MaCombo = @CB;
+    FETCH NEXT FROM stock_cursor INTO @CB;
+END;
+CLOSE stock_cursor;
+-- Giữ giá combo và ưu đãi tới commit; trigger sửa giá có thể cần khóa đơn nên vẫn phải retry 1205.
+DECLARE @Gia INT, @KM VARCHAR(10), @GiaTri INT, @Tong INT;
+OPEN stock_cursor;
+FETCH NEXT FROM stock_cursor INTO @CB;
+WHILE @@FETCH_STATUS = 0
+BEGIN
+    SELECT @Gia = Gia FROM dbo.COMBO WITH (UPDLOCK, HOLDLOCK) WHERE MaCombo = @CB;
+    FETCH NEXT FROM stock_cursor INTO @CB;
+END;
+CLOSE stock_cursor;
+DEALLOCATE stock_cursor;
+SELECT @KM = MaKhuyenMai FROM dbo.DON_HANG WHERE MaDonHang = @DH;
+IF @KM IS NOT NULL
+    SELECT @GiaTri = GiaTriUuDai FROM dbo.KHUYEN_MAI WITH (UPDLOCK, HOLDLOCK) WHERE MaKhuyenMai = @KM;
+SELECT @Tong = TongTien FROM dbo.v_TongTienDon WHERE MaDonHang = @DH;
+IF @Tong IS NULL OR @Tong <> @DaXem
+    THROW 54108, N'Đơn hàng: giá đã thay đổi, hãy kiểm tra lại tổng tiền', 1;
 DECLARE @kq TABLE (MaDonHang VARCHAR(10));
 UPDATE dbo.DON_HANG
-SET TrangThai = 'DA_THANH_TOAN', PhuongThucThanhToan = ?
+SET TrangThai = 'DA_THANH_TOAN', PhuongThucThanhToan = @PT
 OUTPUT inserted.MaDonHang INTO @kq (MaDonHang)
-WHERE MaDonHang = ? AND MaKhachHang = ? AND TrangThai = 'CHO_THANH_TOAN';
+WHERE MaDonHang = @DH AND MaKhachHang = @KH AND TrangThai = 'CHO_THANH_TOAN';
 SELECT COUNT(*) AS SoDon FROM @kq;
+"""
+
+COMBO_CATALOG_SQL = """
+SELECT co.MaCombo, co.Ten, co.Gia, co.Loai, b.SoLuongTonKho,
+       ISNULL(c.SoLuong, 0) AS SoLuong
+FROM dbo.DON_HANG AS dh
+CROSS APPLY (SELECT MIN(MaChiNhanh) AS CN FROM dbo.VE WHERE MaDonHang = dh.MaDonHang) AS v
+JOIN dbo.DUOC_BAN_TAI AS b ON b.MaChiNhanh = v.CN
+JOIN dbo.COMBO AS co ON co.MaCombo = b.MaCombo
+LEFT JOIN dbo.CO_MUA_COMBO AS c ON c.MaDonHang = dh.MaDonHang AND c.MaCombo = co.MaCombo
+WHERE dh.MaDonHang = ? AND dh.MaKhachHang = ?
+ORDER BY co.MaCombo
+"""
+
+ORDER_COMBOS_SQL = """
+SELECT c.MaCombo, c.SoLuong, co.Ten, co.Gia, CONVERT(BIGINT, c.SoLuong) * co.Gia AS ThanhTien
+FROM dbo.CO_MUA_COMBO AS c JOIN dbo.COMBO AS co ON co.MaCombo = c.MaCombo
+WHERE c.MaDonHang = ? ORDER BY c.MaCombo
+"""
+
+SAVE_COMBOS_SQL = ORDER_EDIT_GUARD + """
+DECLARE @JSON NVARCHAR(MAX) = ?, @CN VARCHAR(10);
+DECLARE @Chon TABLE (MaCombo VARCHAR(10) PRIMARY KEY, SoLuong INT NOT NULL);
+INSERT @Chon SELECT MaCombo, SoLuong FROM OPENJSON(@JSON)
+    WITH (MaCombo VARCHAR(10), SoLuong INT);
+SELECT @CN = MIN(MaChiNhanh) FROM dbo.VE WHERE MaDonHang = @DH;
+IF EXISTS (SELECT 1 FROM @Chon AS c LEFT JOIN dbo.DUOC_BAN_TAI AS b
+           ON b.MaChiNhanh = @CN AND b.MaCombo = c.MaCombo WHERE b.MaCombo IS NULL)
+    THROW 53001, N'Combo: không bán tại chi nhánh của suất chiếu', 1;
+IF EXISTS (SELECT 1 FROM @Chon AS c JOIN dbo.DUOC_BAN_TAI AS b
+           ON b.MaChiNhanh = @CN AND b.MaCombo = c.MaCombo
+           WHERE c.SoLuong <= 0 OR c.SoLuong > b.SoLuongTonKho)
+    THROW 53002, N'Combo: số lượng vượt tồn kho hiện tại', 1;
+DELETE FROM dbo.CO_MUA_COMBO WHERE MaDonHang = @DH;
+INSERT dbo.CO_MUA_COMBO (MaDonHang, MaCombo, SoLuong)
+SELECT @DH, MaCombo, SoLuong FROM @Chon;
+SELECT @DH AS MaDonHang;
+"""
+
+PROMOTIONS_SQL = """
+SELECT km.MaKhuyenMai, km.Ten, km.MoTa, km.LoaiVoucher, km.GiaTriUuDai, km.ThongTinQua,
+       km.NgayBatDau, km.NgayKetThuc,
+       CASE WHEN CAST(dh.ThoiGianDat AS DATE) NOT BETWEEN km.NgayBatDau AND km.NgayKetThuc
+            THEN N'Không còn hạn vào ngày đặt đơn'
+            WHEN EXISTS (SELECT 1 FROM dbo.DON_HANG AS used
+                         WHERE used.MaKhachHang = dh.MaKhachHang AND used.MaKhuyenMai = km.MaKhuyenMai
+                           AND used.MaDonHang <> dh.MaDonHang AND used.TrangThai <> 'HET_HAN')
+            THEN N'Đã dùng hoặc đang áp dụng cho đơn khác' ELSE N'' END AS LyDo
+FROM dbo.DON_HANG AS dh
+JOIN dbo.NHAN_KHUYEN_MAI AS nk ON nk.MaKhachHang = dh.MaKhachHang
+JOIN dbo.KHUYEN_MAI AS km ON km.MaKhuyenMai = nk.MaKhuyenMai
+WHERE dh.MaDonHang = ? AND dh.MaKhachHang = ? ORDER BY km.MaKhuyenMai
+"""
+
+APPLY_PROMOTION_SQL = ORDER_EDIT_GUARD + """
+DECLARE @KM VARCHAR(10) = ?;
+IF @KM IS NOT NULL
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM dbo.NHAN_KHUYEN_MAI WHERE MaKhachHang = @KH AND MaKhuyenMai = @KM)
+        THROW 54106, N'Ưu đãi: không thuộc tài khoản của bạn', 1;
+    IF NOT EXISTS (SELECT 1 FROM dbo.KHUYEN_MAI WHERE MaKhuyenMai = @KM
+                   AND CAST(@NgayDat AS DATE) BETWEEN NgayBatDau AND NgayKetThuc)
+        THROW 53101, N'Ưu đãi: không còn hạn vào ngày đặt đơn', 1;
+    IF EXISTS (SELECT 1 FROM dbo.DON_HANG WHERE MaKhachHang = @KH AND MaKhuyenMai = @KM
+                AND MaDonHang <> @DH AND TrangThai <> 'HET_HAN')
+        THROW 54107, N'Ưu đãi: đã dùng hoặc đang áp dụng cho đơn khác', 1;
+END;
+UPDATE dbo.DON_HANG SET MaKhuyenMai = @KM WHERE MaDonHang = @DH;
+SELECT @DH AS MaDonHang;
 """
 
 
@@ -274,14 +395,29 @@ def get_order(order_code: str, customer_code: str) -> dict | None:
         return None
     order = rows[0]
     order["tickets"] = query(ORDER_TICKETS_SQL, (order_code,))
+    order["combos"] = query(ORDER_COMBOS_SQL, (order_code,))
     order["ConLaiGiay"] = max(int(order["ConLaiGiay"] or 0), 0)
     return order
 
 
-def pay_order(order_code: str, customer_code: str, method: str) -> None:
+def _execute_checkout(sql: str, params: tuple) -> list[dict]:
+    # 1205 đã rollback toàn giao dịch; execute_returning mở kết nối mới và chạy lại cả guard.
+    for attempt in range(3):
+        try:
+            return execute_returning(sql, params)
+        except pyodbc.Error as error:
+            if parse_error(error)[0] != 1205 or attempt == 2:
+                raise
+            sleep(0.05 * (attempt + 1))
+
+
+def pay_order(order_code: str, customer_code: str, method: str, expected_total) -> None:
     if method not in PAYMENT_METHODS:
         raise BookingError("Hãy chọn phương thức thanh toán.")
-    rows = execute_returning(PAY_SQL, (method, order_code, customer_code))
+    raw = str(expected_total).strip()
+    if not re.fullmatch(r'[0-9]{1,10}', raw) or int(raw) > 2147483647:
+        raise BookingError('Vui lòng tải lại trang để xác nhận tổng tiền thanh toán.')
+    rows = _execute_checkout(PAY_SQL, (order_code, customer_code, method, int(raw)))
     if not rows or int(rows[0]["SoDon"] or 0) == 0:
         raise BookingError("Đơn hàng không còn ở trạng thái chờ thanh toán.")
 
@@ -296,6 +432,22 @@ def my_orders(customer_code: str) -> list[dict]:
 def friendly_booking_error(code: int | None, message: str) -> str:
     """Đổi lỗi SQL thường gặp khi đặt vé sang câu dễ hiểu cho khách."""
     text = message or ""
+    if code == 1205:
+        return 'Hệ thống đang bận, hãy thử lại.'
+    if code == 54108:
+        return 'Giá đã thay đổi, hãy kiểm tra lại tổng tiền trước khi thanh toán.'
+    if 'UX_DonHang_KhuyenMai' in text or code == 54107:
+        return 'Ưu đãi đã dùng hoặc đang áp dụng cho đơn khác. Hãy chọn ưu đãi khác.'
+    if code == 53001:
+        return 'Combo không bán tại chi nhánh này. Hãy tải lại danh sách combo.'
+    if code == 53002:
+        return 'Combo không đủ tồn kho. Hãy giảm số lượng hoặc chọn combo khác.'
+    if code in (53003, 54105):
+        return 'Đơn không còn chờ thanh toán, không thể thay đổi.'
+    if code == 53101:
+        return 'Ưu đãi không còn hạn vào ngày đặt đơn.'
+    if code == 54106:
+        return 'Ưu đãi không thuộc tài khoản của bạn.'
     if "UQ_Ve_GheSuat" in text or code in (2627, 2601):
         return "Có ghế vừa được người khác giữ hoặc mua. Hãy chọn ghế khác."
     if code == 51005:
@@ -303,3 +455,38 @@ def friendly_booking_error(code: int | None, message: str) -> str:
     if code == 51008:
         return "Đã quá thời gian giữ chỗ nên không thanh toán được. Ghế sẽ được mở lại, bạn hãy đặt lại."
     return text
+
+
+def combo_catalog(order_code: str, customer_code: str) -> list[dict]:
+    return query(COMBO_CATALOG_SQL, (order_code, customer_code))
+
+
+def owned_promotions(order_code: str, customer_code: str) -> list[dict]:
+    return query(PROMOTIONS_SQL, (order_code, customer_code))
+
+
+def save_combos(order_code: str, customer_code: str, form) -> None:
+    choices = []
+    seen = set()
+    for key in form:
+        if not key.startswith('combo_'):
+            continue
+        code = key[6:].upper()
+        raw = form.get(key, '').strip()
+        if not re.fullmatch(r'[A-Za-z0-9]{1,10}', code):
+            raise BookingError('Mã combo không hợp lệ.')
+        if code in seen:
+            raise BookingError('Danh sách combo bị trùng mã.')
+        seen.add(code)
+        if len(form.getlist(key)) != 1 or not re.fullmatch(r'[0-9]{1,10}', raw) or int(raw) > 2147483647:
+            raise BookingError('Số lượng combo phải là số nguyên không âm hợp lệ.')
+        if int(raw):
+            choices.append(dict(MaCombo=code, SoLuong=int(raw)))
+    _execute_checkout(SAVE_COMBOS_SQL, (order_code, customer_code, json.dumps(choices)))
+
+
+def apply_promotion(order_code: str, customer_code: str, code: str) -> None:
+    code = code.strip()
+    if code and not re.fullmatch(r'[A-Za-z0-9]{1,10}', code):
+        raise BookingError('Mã ưu đãi không hợp lệ.')
+    _execute_checkout(APPLY_PROMOTION_SQL, (order_code, customer_code, code or None))

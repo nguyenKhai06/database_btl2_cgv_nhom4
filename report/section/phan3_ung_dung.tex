@@ -1,1 +1,198 @@
-\canbosung{Trình bày ứng dụng web (Python, Flask, pyodbc) kết nối CSDL CGV\_Nhom4: cách kết nối, màn hình 3.1 (thêm, sửa, xóa suất chiếu gọi thủ tục câu 2.1), màn hình 3.2 (danh sách suất chiếu gọi sp\_TraCuuSuatChieu, tìm kiếm, sắp xếp, sửa/xóa từ danh sách), màn hình 3.3 (thống kê doanh thu gọi sp\_ThongKeDoanhThuPhim, gợi ý ghế gọi fn\_GoiYGheLienTiep); cách hiển thị thông báo lỗi theo mã lỗi; ảnh chụp màn hình.}
+\begingroup
+\sloppy
+\subsection{Kiến trúc và kết nối cơ sở dữ liệu}
+Ứng dụng dùng Python, Flask, Jinja và Bootstrap lưu cục bộ. Trình duyệt gửi yêu cầu đến Flask, các mô-đun nghiệp vụ gọi \texttt{pyodbc} qua ODBC Driver 18 để truy cập SQL Server 2025. CSDL demo là \texttt{CGV\_Nhom4}, đăng nhập bằng Windows Authentication. Cấu hình kết nối nằm trong \texttt{app/.env}, được loại khỏi Git.
+
+\begin{center}
+{\small
+\begin{tabularx}{\textwidth}{|L{3.5cm}|Y|}
+\hline
+\textbf{Thành phần} & \textbf{Nhiệm vụ} \\
+\hline
+\texttt{app.py}, \texttt{templates/} & Định tuyến, kiểm tra biểu mẫu, phiên đăng nhập và hiển thị các màn quản lý cùng phần khách hàng. \\
+\hline
+\texttt{db.py} & \texttt{query()} đọc dữ liệu, \texttt{execute()} ghi dữ liệu và \texttt{execute\_returning()} ghi dữ liệu có kết quả trả về. Khi ghi thất bại, giao dịch được rollback. \\
+\hline
+\texttt{showtimes.py}, \texttt{stats.py} & Gọi thủ tục lịch chiếu, doanh thu, dọn đơn quá hạn và hàm gợi ý ghế. \\
+\hline
+\texttt{auth.py}, \texttt{booking.py} & Đăng nhập, phân quyền theo chi nhánh, tạo đơn, chọn combo, áp dụng ưu đãi và thanh toán mô phỏng. \\
+\hline
+\end{tabularx}
+\captionof{table}{Các thành phần của ứng dụng}
+}
+\end{center}
+
+Giá trị người dùng nhập được truyền bằng tham số \texttt{?}. Biểu mẫu POST dùng mã CSRF gắn với phiên. Hàm \texttt{parse\_error()} lấy mã lỗi SQL từ thông báo ODBC để hiển thị thông báo chung hoặc lỗi ngay tại ô nhập tương ứng. Riêng \texttt{execute\_returning()} đọc hết các tập kết quả bằng \texttt{nextset()} trước khi commit, nhờ đó lỗi phát sinh muộn từ trigger vẫn dẫn đến rollback.
+
+Giờ bắt đầu và kết thúc suất được đọc qua \texttt{v\_SuatChieuThoiGian}. Thời hạn giữ ghế lấy qua \texttt{fn\_ThoiHanGiuCho()}. Sơ đồ ghế và hàm gợi ý dùng cùng mốc còn hạn theo \texttt{DATETIME2(0)} đã trình bày ở Mục \ref{sec:n4-goiy}.
+
+\subsection{Màn hình 3.1: Thêm, sửa và xóa suất chiếu}
+\label{sec:n4-crud}
+Nhân viên mở form thêm tại \texttt{/suat-chieu/them}, form sửa tại \nolinkurl{/suat-chieu/<ma>/sua}. Biểu mẫu gồm mã suất, phim, chi nhánh, phòng, ngày, giờ bắt đầu, định dạng và lồng tiếng. Danh mục phòng được lọc theo chi nhánh của nhân viên. Ngày hiển thị theo dạng ngày/tháng/năm, giờ giữ độ chính xác đến giây khi sửa dữ liệu đã có.
+
+Ba thao tác được chuyển cho các thủ tục câu 2.1 với đúng thứ tự tham số đã thống nhất.
+\begin{lstlisting}
+EXEC dbo.sp_SuatChieu_Them ?, ?, ?, ?, ?, ?, ?, ?
+EXEC dbo.sp_SuatChieu_Sua  ?, ?, ?, ?, ?, ?, ?, ?
+EXEC dbo.sp_SuatChieu_Xoa  ?
+\end{lstlisting}
+
+Trước khi mở form Sửa, app gọi \texttt{sp\_XuLyDonQuaHan}. Form khóa các trường lịch chiếu và nút Xóa khi tổng vé đã thanh toán cùng vé đang giữ còn hạn lớn hơn 0. Ô Lồng tiếng vẫn sửa được. Thông báo nêu riêng số vé đã bán và số vé đang giữ. App kiểm tra quyền quản lý chi nhánh ở phía server trước khi gọi thủ tục.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{images/n4/31_them_suat.png}
+\caption{Form thêm suất và lịch phòng đọc từ dữ liệu demo SQL Server}
+\label{fig:n4-them}
+\end{figure}
+
+Cột lịch phòng lấy dữ liệu qua endpoint GET \nolinkurl{/suat-chieu/lich-phong}. Endpoint kiểm tra định dạng ngày và gọi \nolinkurl{fetch_room_timeline()} để đọc view thời gian. Nó phục vụ việc đối chiếu khoảng trống của phòng, không thực hiện thao tác thêm hay sửa suất.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{images/n4/31_sua_khoa.png}
+\caption{Form Sửa khóa thông tin lịch chiếu khi suất đã có vé}
+\label{fig:n4-sua}
+\end{figure}
+
+Các lỗi \texttt{52002}, \texttt{52005}, \texttt{52007} được gắn vào ô mã suất, ngày và giờ. Lỗi chồng lịch \texttt{52201} gắn vào ô giờ bắt đầu. Lỗi \texttt{52010} hiển thị ở thông báo chung của form. Lỗi xóa \texttt{52011} được hiển thị tại hộp xác nhận của danh sách. Khi lưu thành công, app chuyển hướng về lịch chiếu đúng ngày vừa lưu để người dùng thấy suất mới.
+
+Sau khi đồng bộ main (\texttt{f42c70f}) ngày 28/11/2026, ba thủ tục CRUD đã có thân chính thức của Người 2. Nhóm đã kiểm tra thêm, sửa và xóa thành công qua Flask trên CSDL thử riêng; suất có vé bị chặn sửa lịch và xóa. Tệp kiểm thử SQL của Người 2 chạy thành công, trong đó có lỗi \texttt{52010} và \texttt{52011}. Ca chồng lịch trong thủ tục trả \texttt{52007}; ánh xạ lỗi trigger \texttt{52201} vẫn được giữ trong app, không coi đây là một ca Flask mới đã chạy ở đợt này.
+
+\subsection{Màn hình 3.2: Tra cứu và quản lý lịch chiếu}
+\label{sec:n4-schedule}
+Màn hình quản lý tại \texttt{/quan-ly} gọi \texttt{sp\_TraCuuSuatChieu} theo năm tham số gồm phim, chi nhánh, định dạng, từ ngày và đến ngày. Lựa chọn Tất cả được truyền thành \texttt{NULL}. Người dùng có thể chọn nhanh một ngày hoặc mở bộ lọc khoảng ngày, đổi giữa dạng Bảng và Lưới giờ, sắp xếp theo tiêu đề cột và mở thao tác sửa/xóa của từng suất.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{images/n4/32_lich_chieu.png}
+\caption{Lưới giờ của một ngày có dữ liệu, với thông tin phòng và mức lấp đầy}
+\label{fig:n4-lich}
+\end{figure}
+
+Lưới giờ nhóm suất theo phòng, dùng thời điểm từ view để bố trí khối suất. Mỗi khối hiển thị số vé đã bán trên tổng số ghế và tỷ lệ lấp đầy. Suất đã kết thúc được làm mờ, suất đang chiếu có dấu hiệu nhận biết riêng. Bấm vào khối suất mở thông tin chi tiết. Với phòng thuộc chi nhánh của nhân viên, bấm vùng trống mở form thêm với phòng và giờ đã điền sẵn.
+
+App kiểm tra ngày ở cả trình duyệt và server. Khoảng ngày đảo ngược trả HTTP 422, giữ kết quả tìm hợp lệ trước đó nếu có. Ngày không đọc được hoặc ngoài miền 2000--2099 cũng nhận thông báo kiểm tra dữ liệu. Nếu truy vấn không có dòng, màn hình hiển thị trạng thái rỗng kèm thao tác đặt lại bộ lọc. Khi xóa từ danh sách, bộ lọc được giữ để người dùng tiếp tục công việc.
+
+\subsection{Màn hình 3.3: Doanh thu và gợi ý ghế}
+\label{sec:n4-stats}
+\subsubsection{Thống kê doanh thu theo phim}
+Trang \nolinkurl{/thong-ke?trang=doanh-thu} gọi \nolinkurl{sp_ThongKeDoanhThuPhim} với khoảng ngày, chi nhánh và số vé tối thiểu. Kết quả gồm phim, số suất, số vé và doanh thu vé, được trình bày theo hạng cùng thanh so sánh. Các mức tiền lấy trực tiếp từ kết quả thủ tục và được định dạng thành đồng Việt Nam ở lớp hiển thị.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{images/n4/33_doanh_thu.png}
+\caption{Thống kê doanh thu trên dữ liệu mẫu theo khoảng ngày được chọn}
+\label{fig:n4-doanhthu}
+\end{figure}
+
+Khoảng ngày không hợp lệ và số vé tối thiểu âm, vượt miền \texttt{INT} hoặc sai định dạng được chặn trước khi gọi thủ tục. Trường hợp không có dữ liệu có thông báo riêng. Nhân viên được xem thống kê, khách hàng bị chặn truy cập trang này.
+
+\subsubsection{Sơ đồ ghế và hàm câu 2.4}
+Trang \nolinkurl{/thong-ke?trang=tim-ghe} chỉ dành cho nhân viên, cho chọn suất và số ghế liền nhau. App dọn đơn quá hạn đúng một lần trước khi mở sơ đồ hoặc gọi gợi ý. Sơ đồ phân biệt ghế trống, ghế đang giữ và ghế đã bán, đồng thời thể hiện loại ghế.
+
+Khi người dùng bấm Gợi ý, app kiểm tra số ghế trong khoảng 1--10 rồi gọi hàm \nolinkurl{fn_GoiYGheLienTiep} bằng câu SELECT có hai tham số. Nếu hàm trả một dãy hợp lệ, app đọc lại sơ đồ và chỉ tô sáng khi toàn bộ ghế trong dãy vẫn trống. Nếu ghế đã đổi trạng thái, giao diện báo cần thử lại. Khi không tải được sơ đồ, app báo chưa đối chiếu được dãy ghế thay vì thông báo tìm thấy dãy trống.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{images/n4/33_goi_y_ghe.png}
+\caption{Kết quả gọi hàm gợi ý và đối chiếu với sơ đồ tại thời điểm truy vấn}
+\label{fig:n4-goiy}
+\end{figure}
+
+Hàm trả \texttt{NULL} được hiển thị thành không có dãy phù hợp. Chuỗi lỗi tham số được chuyển thành thông báo trên trang. Cùng hàm câu 2.4 này còn được dùng tại ô Gợi ý ghế liền nhau trên trang đặt vé của khách, qua endpoint \nolinkurl{/dat-ve/<ma>/goi-y}. Gợi ý chưa tạo đơn và chưa giữ ghế, nên giao dịch đặt vé vẫn kiểm tra ràng buộc ghế khi ghi vào CSDL.
+
+\subsection{Đăng nhập, phân quyền và phần khách hàng}
+Nhóm mở rộng ứng dụng với đăng nhập bằng email hoặc số điện thoại. Mật khẩu được đối chiếu với chuỗi băm trong \texttt{NGUOI\_DUNG}. Vai trò được xác định qua \texttt{NHAN\_VIEN} và \texttt{KHACH\_HANG}. Sau đăng nhập, app cấp lại phiên và mã CSRF. Địa chỉ quay lại chỉ nhận đường dẫn nội bộ hợp lệ.
+
+Luồng xem và đặt vé được tổ chức theo cách sử dụng của website CGV: trang phim \texttt{/}, chi tiết phim \nolinkurl{/phim/<ma>} và chi tiết rạp \nolinkurl{/rap/<ma>} được xem công khai. Khi chọn một suất để vào \nolinkurl{/dat-ve/<ma>}, người chưa đăng nhập được chuyển sang trang đăng nhập, sau đó quay lại đúng suất đã chọn. Trang quản lý đặt tại \texttt{/quan-ly}. Tài khoản nhân viên không được tạo đơn đặt vé vì mỗi đơn phải gắn với một khách hàng trong \texttt{KHACH\_HANG}.
+
+Nhân viên chỉ được thêm, sửa, xóa suất của chi nhánh mình. Mã suất được chuẩn hóa trước khi tra cứu quyền và trước khi gọi thủ tục. Suất không tồn tại trả HTTP 404, truy vấn xác minh thất bại trả HTTP 503 và không thực hiện lệnh ghi. Các nút quản lý ở chi nhánh khác được ẩn hoặc khóa. Khách hàng được xem phim, rạp, suất chiếu và chỉ truy cập các đơn của chính mình.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{images/n4/khach_dat_ve.png}
+\caption{Trang chọn ghế với loại vé và giá theo bảng giá SQL Server}
+\label{fig:n4-booking}
+\end{figure}
+
+\subsubsection{Thành viên và điểm hiện có}
+Trang \texttt{/thanh-vien} chỉ dành cho khách hàng đã đăng nhập. Mã khách luôn lấy từ phiên, không lấy từ tham số URL. Trang đọc mã thẻ, điểm và ngày đăng ký từ \texttt{THE\_THANH\_VIEN}, tổng hợp các đơn đã thanh toán trong năm và gọi \nolinkurl{fn_HangThanhVien}. Khách chưa có thẻ vẫn xem được chi tiêu, nhưng giao diện hiển thị Chưa có thẻ thay cho số dư điểm giả.
+
+Điểm lưu trong cột \texttt{Diem} và hạng tính bằng hàm là hai thông tin độc lập. Hạng xét theo cả tiền và số đơn như Mục \ref{sec:n4-hang}; điểm hiện chỉ được hiển thị, chưa có chức năng tự cộng hoặc quy đổi thành tiền.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{images/n4/thanh_vien.png}
+\caption{Thông tin thẻ, điểm hiện có và hạng tính bằng hàm SQL}
+\label{fig:n4-thanh-vien}
+\end{figure}
+
+\subsubsection{Chọn ghế, combo và thanh toán}
+Luồng khách gồm Chọn ghế $\rightarrow$ Chọn combo $\rightarrow$ Thanh toán. Khi giữ ghế, app tạo đơn và vé trong một giao dịch rồi chuyển đến \nolinkurl{/don-hang/<ma>/combo}. Thời hạn bắt đầu từ \texttt{DON\_HANG.ThoiGianDat} do SQL Server ghi. Đồng hồ ở bước combo và thanh toán dùng cùng thời hạn; quay lại sửa combo hoặc tải lại không tạo đơn mới và không gia hạn giữ ghế.
+
+Danh mục combo được lọc theo chi nhánh suy ra từ vé của đơn, đọc giá và tồn kho trong CSDL. Người dùng tăng/giảm số lượng, bỏ combo hoặc tiếp tục mà không mua thêm. Trình duyệt chỉ tính tạm để phản hồi nhanh; server kiểm tra mã, số lượng nguyên không âm, không vượt tồn kho rồi thay toàn bộ lựa chọn trong cùng giao dịch. Giá và tổng tiền do CSDL quyết định, không nhận giá hay tổng tiền từ trình duyệt.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{images/n4/chon_combo.png}
+\caption{Chọn combo theo rạp và xem tạm tính trên CSDL thử riêng}
+\label{fig:n4-combo}
+\end{figure}
+
+Trang Thanh toán cho chỉnh sửa combo, xem bảng kê tiền vé, combo, giảm giá và tổng thanh toán. Tổng đang chờ đọc từ \texttt{v\_TongTienDon}; app không ghi trực tiếp \texttt{DON\_HANG.TongTien}. Giá vé dùng \texttt{BANG\_GIA} theo loại ghế, định dạng, loại ngày và đối tượng. Giá ngày lễ chưa được xét vì helper chỉ phân biệt ngày thường/cuối tuần và CSDL chưa lưu lịch ngày lễ.
+
+\subsubsection{Voucher, quà tặng và an toàn khi thanh toán}
+Endpoint POST \nolinkurl{/don-hang/<ma>/khuyen-mai} chỉ nhận một mã ưu đãi hoặc lựa chọn rỗng. Danh sách lấy từ các ưu đãi khách đã sở hữu. Ưu đãi không còn hạn vào ngày đặt hoặc đã dùng/đang gắn ở đơn khác được khóa kèm lý do. Chọn hoặc bỏ ưu đãi tự gửi POST có CSRF và tải lại tổng tiền từ server. Trong lúc cập nhật, nút thanh toán bị khóa để tránh trả tiền theo lựa chọn chưa lưu; khi không tải được JavaScript, nút Cập nhật ưu đãi vẫn cho phép thao tác thủ công.
+
+Mỗi đơn chỉ gắn một \texttt{MaKhuyenMai}: voucher hoặc thẻ quà tặng. Voucher phần trăm giảm trên tổng tiền vé và combo theo công thức của view; voucher cố định không giảm quá tổng tiền. Thẻ quà chỉ ghi nhận \texttt{ThongTinQua}, ví dụ tặng một bắp; không giảm tiền, không có số dư tiền và không tự suy diễn thành combo cần trừ kho.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{images/n4/thanh_toan_uu_dai.png}
+\caption{Thanh toán, bảng kê tiền và tự cập nhật ưu đãi trên CSDL thử riêng}
+\label{fig:n4-thanh-toan}
+\end{figure}
+
+Mọi lệnh sửa đơn kiểm tra lại chủ sở hữu, trạng thái chờ và hạn bằng thời gian SQL Server. Khi thanh toán, app khóa đơn, các dòng tồn kho theo mã combo tăng dần, giá các combo rồi ưu đãi đang gắn trong cùng giao dịch. Sau khi giữ các khóa, app đọc tổng từ \texttt{v\_TongTienDon} và đối chiếu với tổng khách đã thấy trong biểu mẫu. Nếu khác, lỗi \texttt{54108} làm rollback; trang hiển thị tổng mới và yêu cầu khách xác nhận lại. Tổng gửi từ trình duyệt chỉ dùng để phát hiện thay đổi; tiền thanh toán vẫn do CSDL tính và trigger chốt.
+
+Trigger kiểm tra lại tồn kho, chốt tổng tiền, trừ kho và gán giờ in vé. Hai đơn chờ có thể cùng chọn phần combo cuối, nhưng chỉ một đơn thanh toán thành công; gửi lặp không trừ kho hai lần. Route dùng chung quyết định trạng thái trước và sau lệnh ghi: đơn đã thanh toán được chuyển hướng HTTP 303 về hóa đơn, đơn hết hạn nhận thông báo quá giờ. Nếu SQL báo đơn đổi trạng thái trong khi request chạy, route đọc lại đơn trước khi hiển thị kết quả.
+
+Lưu combo, áp ưu đãi và thanh toán dùng chung helper thử lại toàn bộ giao dịch trên kết nối mới khi gặp deadlock \texttt{1205}, tối đa ba lần. Mỗi lần vẫn kiểm tra lại chủ sở hữu, trạng thái và thời hạn; hết số lần thử thì báo hệ thống bận. Không thử lại lỗi kết nối hoặc lỗi nghiệp vụ. Thứ tự khóa ở app giúp giảm vòng chờ nhưng không loại trừ deadlock từ các trigger hiện có; kiểm thử đổi giá đồng thời chấp nhận thanh toán đúng tổng đã xác nhận hoặc từ chối bằng \texttt{54108}.
+
+Các mã do app bổ sung nằm trong dải \texttt{54000--54999} dành cho N4: \texttt{54101--54103} cho suất/ghế/bảng giá không hợp lệ, \texttt{54104} khi không tìm thấy đơn của khách, \texttt{54105} khi đơn không còn chờ, \texttt{54106} khi ưu đãi không thuộc khách, \texttt{54107} khi ưu đãi đã dùng hoặc đang gắn ở đơn khác và \texttt{54108} khi tổng tiền đã thay đổi. Các lỗi tồn kho \texttt{53001--53003}, hạn ưu đãi \texttt{53101} và hết thời gian \texttt{51008} được chuyển thành thông báo cụ thể.
+
+Thanh toán hiện là mô phỏng, chưa tích hợp cổng tiền thật. Chức năng hủy đơn/hủy vé và hoàn tiền đang chờ nhóm chốt; app không sửa giờ đặt hay bỏ qua trigger để giải phóng ghế trước hạn. Với đơn đã thanh toán, app hiển thị tổng tiền đã chốt; do schema chưa lưu đơn giá combo lịch sử, hóa đơn chỉ liệt kê tên/số lượng combo thay vì dựng lại thành tiền từng dòng bằng giá mới.
+
+\subsection{Kết quả kiểm thử và phạm vi hoàn thành}
+Ảnh các màn quản lý, đặt ghế và thành viên được chụp từ app nối SQL Server; ảnh combo/thanh toán dùng CSDL thử riêng dựng từ main mới. Các ca ghi dữ liệu tự động chỉ chạy trong CSDL thử để không thay đổi dữ liệu demo của nhóm. Bảng tổng hợp gồm các kết quả đã xác minh ở các đợt trước và phần kiểm thử bổ sung cho CRUD, combo, ưu đãi ngày 28/11/2026. Mười tệp SQL kiểm tra CRUD, RB3, RB12, tham gia toàn phần, combo, ưu đãi, tổng tiền, truy vấn và hai hàm đều chạy với mã thoát 0, không in dòng FAIL. Riêng tệp câu 2.3 in kết quả mong đợi/thực tế thay cho bộ đếm assertion.
+
+{\small
+\begin{longtable}{|L{4.0cm}|L{\dimexpr\textwidth-4cm-4\tabcolsep-3\arrayrulewidth\relax}|}
+\hline
+\textbf{Nhóm kiểm tra} & \textbf{Kết quả đã xác minh} \\
+\hline
+\endfirsthead
+\hline
+\textbf{Nhóm kiểm tra} & \textbf{Kết quả đã xác minh (tiếp)} \\
+\hline
+\endhead
+Kết nối và các trang chính & \texttt{/health} trả HTTP 200 và 25 bảng. Trang khách, danh sách, form và hai trang thống kê tải được dữ liệu SQL Server. \\
+\hline
+Tạo đơn và thanh toán & Đặt hai ghế gồm ghế thường HSSV và ghế VIP, tổng 170.000 đồng khớp tổng giá vé. Thanh toán mô phỏng thành công và cả hai vé có giờ in. \\
+\hline
+Tranh chấp và rollback & Hai yêu cầu đặt cùng ghế có một thành công và một bị chặn, không tạo đơn rỗng. Suất đã bắt đầu báo 51005 và rollback. Thanh toán quá hạn báo 51008. \\
+\hline
+Phân quyền và CSRF & Chặn khách vào trang quản lý, chặn nhân viên đặt vé, trả 404 khi xem đơn người khác và trả 400 khi thiếu CSRF. Kiểm tra cả mã suất có khoảng trắng và lỗi tra cứu chi nhánh. \\
+\hline
+Ngày và bàn phím & 128 tổ hợp ngày ở hai kiểu xem trả đúng HTTP 200/422 trong kiểm thử Flask có dữ liệu giả lập. Chrome ở 1440 và 390 pixel giữ focus khi đổi loại vé bằng phím mũi tên, giá và tổng tiền cập nhật đúng. \\
+\hline
+CRUD câu 2.1 & Test SQL của N2 chạy thành công. Route Flask thêm, sửa, xóa được suất chưa có vé; suất có vé bị chặn sửa lịch và xóa. \\
+\hline
+Combo và ưu đãi & 39/39 unittest đạt: 24 ca mock/route, 15 ca SQL thật. Kiểm tra rollback, tranh combo cuối, thanh toán lặp, sai chủ, hết hạn, ưu đãi, retry cả ba thao tác, lệch giá và tổng 0 đồng. Chrome ở 1440/390 pixel kiểm tra giao diện, tự áp/bỏ ưu đãi, khóa thanh toán khi cập nhật và thao tác thủ công khi không tải JavaScript. \\
+\hline
+\caption{Kết quả kiểm thử phần ứng dụng cập nhật 28/11/2026}\\
+\end{longtable}
+}
+
+\endgroup

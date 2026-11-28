@@ -32,7 +32,7 @@
       const count = selected.size;
       totalEl.textContent = formatVnd(total);
       submit.disabled = count === 0;
-      submit.textContent = count ? `Giữ ${count} ghế và thanh toán` : "Giữ ghế và thanh toán";
+      submit.textContent = count ? `Giữ ${count} ghế và tiếp tục` : "Giữ ghế và tiếp tục";
     };
 
     // Dựng lại danh sách ghế đã chọn: chỉ gọi khi thêm/bớt ghế.

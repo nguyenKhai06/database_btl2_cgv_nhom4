@@ -1,0 +1,20 @@
+{% macro steps(active) %}
+<ol class="checkout-steps" aria-label="Tiến trình đặt vé">
+  {% for title in ['Chọn ghế', 'Chọn combo', 'Thanh toán'] %}
+  <li class="{% if loop.index == active %}is-current{% elif loop.index < active %}is-done{% endif %}" {% if loop.index == active %}aria-current="step"{% endif %}><span>{{ loop.index }}</span>{{ title }}</li>
+  {% endfor %}
+</ol>
+{% endmacro %}
+
+{% macro totals(order) %}
+<dl class="checkout-totals">
+  {% if order.TrangThai == 'CHO_THANH_TOAN' %}
+  <div><dt>Tiền vé</dt><dd>{{ format_vnd(order.TongVe) }}</dd></div>
+  <div><dt>Combo</dt><dd data-total-combo>{{ format_vnd(order.TongCombo) }}</dd></div>
+  <div><dt>Trước giảm</dt><dd data-total-before>{{ format_vnd(order.TongVe + order.TongCombo) }}</dd></div>
+  <div><dt>Giảm giá</dt><dd data-total-discount>−{{ format_vnd(order.MucGiam) }}</dd></div>
+  {% endif %}
+  <div class="checkout-grand-total"><dt>{{ 'Đã thanh toán' if order.TrangThai == 'DA_THANH_TOAN' else 'Tổng thanh toán' }}</dt><dd data-total-payment>{{ format_vnd(order.TongTien) }}</dd></div>
+</dl>
+{% if order.TenKhuyenMai %}<p class="checkout-applied">Ưu đãi: <strong>{{ order.TenKhuyenMai }}</strong>{% if order.ThongTinQua %}<br>Quà tặng: {{ order.ThongTinQua }}{% endif %}</p>{% endif %}
+{% endmacro %}
