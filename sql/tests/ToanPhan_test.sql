@@ -103,16 +103,16 @@ BEGIN TRY
     DECLARE @mong TABLE (LoaiRangBuoc NVARCHAR(100), MaDoiTuong VARCHAR(20));
     INSERT @mong VALUES
         (N'Chuyên biệt hóa toàn phần', 'TND1'),
-        (N'Toàn phần: chi nhánh – phòng chiếu', 'TCN3'),
-        (N'Toàn phần: chi nhánh – nhân viên', 'TCN2'), (N'Toàn phần: chi nhánh – nhân viên', 'TCN3'),
+        (N'Toàn phần: chi nhánh - phòng chiếu', 'TCN3'),
+        (N'Toàn phần: chi nhánh - nhân viên', 'TCN2'), (N'Toàn phần: chi nhánh - nhân viên', 'TCN3'),
         (N'Quản lý chi nhánh', 'TCN1'), (N'Quản lý chi nhánh', 'TCN2'), (N'Quản lý chi nhánh', 'TCN3'),
-        (N'Toàn phần: chi nhánh – combo', 'TCN1'), (N'Toàn phần: chi nhánh – combo', 'TCN2'),
-        (N'Toàn phần: chi nhánh – combo', 'TCN3'),
-        (N'Toàn phần: phòng chiếu – ghế', 'TCN1-TP3'), (N'Toàn phần: phòng chiếu – ghế', 'TCN2-TP1'),
-        (N'Toàn phần: ca trực – đăng ký ca', 'TCA1'),
-        (N'Toàn phần: nhân viên – đăng ký ca', 'TNV1'),
-        (N'Toàn phần: combo – chi nhánh', 'TCB1'),
-        (N'Toàn phần: đơn hàng – vé', 'TDH1');
+        (N'Toàn phần: chi nhánh - combo', 'TCN1'), (N'Toàn phần: chi nhánh - combo', 'TCN2'),
+        (N'Toàn phần: chi nhánh - combo', 'TCN3'),
+        (N'Toàn phần: phòng chiếu - ghế', 'TCN1-TP3'), (N'Toàn phần: phòng chiếu - ghế', 'TCN2-TP1'),
+        (N'Toàn phần: ca trực - đăng ký ca', 'TCA1'),
+        (N'Toàn phần: nhân viên - đăng ký ca', 'TNV1'),
+        (N'Toàn phần: combo - chi nhánh', 'TCB1'),
+        (N'Toàn phần: đơn hàng - vé', 'TDH1');
 
     DECLARE @kq TABLE (LoaiRangBuoc NVARCHAR(100), MaDoiTuong VARCHAR(20), MoTa NVARCHAR(400));
     INSERT INTO @kq EXEC dbo.sp_KiemTraToanPhan;
