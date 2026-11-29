@@ -1,23 +1,8 @@
--- 06_procs.sql  (Người 1, 2, 3)
--- Câu 2.3 (Người 3): sp_TraCuuSuatChieu, sp_ThongKeDoanhThuPhim.
--- Hỗ trợ: sp_XuLyDonQuaHan (Người 1), sp_KiemTraToanPhan (Người 2).
--- Quy ước: xem tài liệu "Hợp đồng chung BTL2 - Nhóm 4" (mục 4a).
--- Mỗi đối tượng (thủ tục, hàm, view, trigger) kết thúc bằng GO.
+-- 06_procs.sql: câu 2.3 và hai thủ tục hỗ trợ câu 1.1
 USE CGV_Nhom4;
 GO
 
--- ===================== CÂU 2.3 (Người 3) =====================
--- Hai thủ tục chỉ chứa truy vấn. Tham số chỉ dùng trong WHERE / HAVING.
--- Kiểm tra @TuNgay <= @DenNgay do ứng dụng làm trước khi gọi (Hợp đồng mục 4a).
-
--- Câu 2.3 (a): tra cứu suất chiếu cho màn hình 3.2.
---   Bảng: SUAT_CHIEU (bảng của câu 2.1), BO_PHIM, CHI_NHANH, PHONG_CHIEU,
---         v_SuatChieuThoiGian (giờ kết thúc), VE + DON_HANG (đếm vé đã bán).
---   Tham số @MaPhim, @MaChiNhanh, @DinhDang mặc định NULL = không lọc theo tiêu chí đó.
---   SoVeDaBan: chỉ đếm vé thuộc đơn DA_THANH_TOAN ("đã bán" theo RB8d);
---   vé đang giữ chỗ của đơn CHO_THANH_TOAN không tính.
---   GioKetThuc lấy từ v_SuatChieuThoiGian (Hợp đồng mục 1c); suất qua nửa đêm
---   thì GioKetThuc nhỏ hơn KhungGioChieu, ví dụ 23:00 → 01:05.
+-- Câu 2.3 (a): truy vấn có WHERE, ORDER BY
 CREATE OR ALTER PROCEDURE dbo.sp_TraCuuSuatChieu
     @MaPhim     VARCHAR(10) = NULL,
     @MaChiNhanh VARCHAR(10) = NULL,
@@ -64,14 +49,7 @@ BEGIN
 END;
 GO
 
--- Câu 2.3 (b): doanh thu vé theo phim cho màn hình 3.3.
---   Bảng: VE, DON_HANG, SUAT_CHIEU (bảng của câu 2.1), BO_PHIM.
---   Chỉ tính vé của đơn DA_THANH_TOAN, suất có ngày chiếu trong [@TuNgay, @DenNgay],
---   lọc chi nhánh nếu @MaChiNhanh khác NULL.
---   DoanhThuVe = tổng GiaVe (giá niêm yết của từng vé), cộng ở kiểu BIGINT để tổng lớn không tràn INT. Không dùng DON_HANG.TongTien
---   vì TongTien gồm cả combo và khuyến mãi tính trên cả đơn, không chia được theo phim.
---   SoSuat = số suất của phim có ít nhất một vé đã bán trong khoảng ngày.
---   HAVING: chỉ giữ phim bán được từ @SoVeToiThieu vé trở lên (NULL coi như 0).
+-- Câu 2.3 (b): truy vấn có hàm gộp, GROUP BY, HAVING, WHERE, ORDER BY
 CREATE OR ALTER PROCEDURE dbo.sp_ThongKeDoanhThuPhim
     @TuNgay       DATE,
     @DenNgay      DATE,
@@ -102,28 +80,21 @@ BEGIN
 END;
 GO
 
--- Hỗ trợ RB8 (Người 1): chuyển mọi đơn CHO_THANH_TOAN đã quá T phút sang HET_HAN.
---   Việc xóa vé (trả ghế trống) do trg_DonHang_TrangThai tự làm khi đơn sang HET_HAN.
---   Trả về 1 dòng: SoDonHetHan = số đơn vừa được chuyển.
---   Ai gọi: ứng dụng trước khi mở sơ đồ ghế; sp_SuatChieu_Xoa trước khi xóa suất;
---           08_seed.sql để tạo đơn hết hạn mẫu; gọi tay khi demo (hoặc job SQL Server Agent).
---   Gọi từ thủ tục khác mà không muốn tập kết quả lọt ra ứng dụng:
---       DECLARE @kq TABLE (SoDonHetHan INT); INSERT INTO @kq EXEC dbo.sp_XuLyDonQuaHan;
+-- RB8: chuyển đơn chờ quá T phút sang HET_HAN
+-- Gọi từ thủ tục khác: DECLARE @kq TABLE (SoDonHetHan INT); INSERT INTO @kq EXEC dbo.sp_XuLyDonQuaHan;
 CREATE OR ALTER PROCEDURE dbo.sp_XuLyDonQuaHan
 AS
 BEGIN
     SET NOCOUNT ON;
-    SET XACT_ABORT ON;   -- có lỗi giữa chừng thì hủy cả giao dịch, không để dở dang
+    SET XACT_ABORT ON;
 
-    DECLARE @T      INT          = dbo.fn_ThoiHanGiuCho();   -- không viết cứng số 10
+    DECLARE @T      INT          = dbo.fn_ThoiHanGiuCho();
     DECLARE @BayGio DATETIME2(0) = SYSDATETIME();
-    -- Ghi lại mã các đơn vừa chuyển để đếm (không dùng @@ROWCOUNT vì trigger chạy kèm có thể làm đổi nó)
     DECLARE @DaXuLy TABLE (MaDonHang VARCHAR(10) PRIMARY KEY);
 
     BEGIN TRY
         BEGIN TRAN;
 
-        -- Một câu UPDATE cho mọi đơn quá hạn; trigger trg_DonHang_TrangThai chạy một lần cho cả tập
         UPDATE dbo.DON_HANG
         SET TrangThai = 'HET_HAN'
         OUTPUT inserted.MaDonHang INTO @DaXuLy (MaDonHang)
@@ -134,14 +105,14 @@ BEGIN
     END TRY
     BEGIN CATCH
         IF @@TRANCOUNT > 0 ROLLBACK;
-        THROW;   -- đẩy nguyên lỗi (nếu có, từ trigger) lên bên gọi
+        THROW;
     END CATCH
 
     SELECT COUNT(*) AS SoDonHetHan FROM @DaXuLy;
 END;
 GO
 
--- sp_KiemTraToanPhan (Người 2): liệt kê vi phạm toàn phần và chuyên biệt hóa, rỗng = hợp lệ.
+-- Câu 1.1: kiểm tra tham gia toàn phần và chuyên biệt hóa (rỗng = hợp lệ)
 CREATE OR ALTER PROCEDURE dbo.sp_KiemTraToanPhan
 AS
 BEGIN

@@ -1,16 +1,8 @@
--- run_all.sql: dựng lại toàn bộ CSDL từ đầu.
--- Cách chạy:
---   * SSMS: bật Query > SQLCMD Mode rồi Execute.
---   * Dòng lệnh (đứng trong thư mục sql/):
---       sqlcmd -S localhost -U sa -P <mật khẩu> -C -i run_all.sql
---     (dùng Windows Authentication thì thay -U ... -P ... bằng -E)
--- Thêm mỗi file trigger mới một dòng :r ở mục 03.
+-- run_all.sql: dựng toàn bộ CSDL, gồm câu 1.1, 1.2, 2.1, 2.2, 2.3, 2.4
+-- Chạy ở chế độ SQLCMD (vì có :r): sqlcmd -S localhost -E -C -i run_all.sql
 :on error exit
 
--- Chỉ mục UNIQUE lọc (UX_...) cần hai tùy chọn này bật, nếu không INSERT/UPDATE vào
--- CHI_NHANH, DON_HANG báo lỗi 1934. sqlcmd bản ODBC mặc định TẮT QUOTED_IDENTIFIER
--- (go-sqlcmd cài qua winget thì luôn bật). Đặt ở đầu để mọi thủ tục, hàm, trigger
--- tạo sau đó đều ghi nhớ giá trị ON.
+-- Bắt buộc ON cho chỉ mục lọc UX_ (thiếu sẽ báo lỗi 1934)
 SET ANSI_NULLS ON;
 SET QUOTED_IDENTIFIER ON;
 GO
@@ -19,7 +11,6 @@ GO
 :r 01_schema.sql
 :r 02_helpers.sql
 
--- 03: trigger, mỗi file một dòng
 :r 03_triggers/trg_DonHang_TrangThai.sql
 :r 03_triggers/trg_Ve_RangBuoc.sql
 :r 03_triggers/trg_SuatChieu_HopLe.sql

@@ -1,21 +1,4 @@
--- 03_triggers/trg_Ve_RangBuoc.sql 
--- Câu 1.1: các ràng buộc ngữ nghĩa của VE.
---   RB1  mọi vé trong một đơn cùng một suất chiếu                              → 51001
---   RB5  bảng giá của vé khớp loại ghế, định dạng chiếu, loại ngày của suất    → 51002
---        và GiaVe đúng bằng GiaNiemYet                                         → 51003
---   RB8  ThoiGianInVe rỗng khi đơn chờ; nằm trong T phút sau giờ đặt khi đã TT → 51004
---   RB9  giờ đặt của đơn phải trước giờ bắt đầu suất                           → 51005
---   Chỉ thêm/sửa vé của đơn đang CHO_THANH_TOAN                                → 51006
--- Quy ước: Hợp đồng chung mục 4d (trigger #1), 5 (mã lỗi), 6b (mẫu trigger).
---
--- Vì sao phải tách "vé đổi nội dung" với "vé chỉ đổi giờ in vé":
---   Khi đơn chuyển sang DA_THANH_TOAN, trg_DonHang_TrangThai chạy UPDATE VE SET ThoiGianInVe = ...
---   Lúc đó đơn đã là DA_THANH_TOAN, nếu kiểm luôn "chỉ sửa vé của đơn chờ" (51006) thì việc thanh
---   toán sẽ tự chặn chính nó. Nên vé chỉ đổi ThoiGianInVe thì chỉ kiểm RB8 (giờ in vé hợp lệ).
---
--- Giới hạn đã biết:
---   * Ngày lễ không lưu trong CSDL, nên bảng giá loại NGAY_LE được chấp nhận mà không kiểm loại ngày.
---   * DoiTuongKhachHang (người lớn, HSSV, trẻ em) không có trong CSDL để đối chiếu, nên không kiểm.
+-- trg_Ve_RangBuoc: RB1, RB5, RB8, RB9 trên VE, câu 1.1 → 51001–51006
 USE CGV_Nhom4;
 GO
 SET ANSI_NULLS ON;
@@ -35,27 +18,24 @@ BEGIN
             @bg VARCHAR(10), @lech NVARCHAR(300), @gia INT, @giaBG INT,
             @tg DATETIME2(0), @bd DATETIME2(0), @in DATETIME2(0), @msg NVARCHAR(400);
 
-    -- Vé "đổi nội dung": vé mới thêm, hoặc vé bị sửa ở bất kỳ cột nào KHÁC ThoiGianInVe.
-    -- (Mọi cột khác của VE đều NOT NULL nên so sánh <> là đủ.)
+    -- Vé chỉ đổi ThoiGianInVe (gán lúc thanh toán) chỉ kiểm RB8; kiểm cả 51006 thì thanh toán tự chặn chính nó
     DECLARE @VeDoi TABLE (MaVe VARCHAR(10) PRIMARY KEY);
     INSERT @VeDoi (MaVe)
     SELECT i.MaVe
     FROM inserted AS i
     LEFT JOIN deleted AS d ON d.MaVe = i.MaVe
-    WHERE d.MaVe IS NULL                                   -- vé mới
+    WHERE d.MaVe IS NULL
        OR i.GiaVe <> d.GiaVe OR i.MaBangGia <> d.MaBangGia OR i.MaDonHang <> d.MaDonHang
        OR i.MaSuatChieu <> d.MaSuatChieu OR i.MaChiNhanh <> d.MaChiNhanh
        OR i.MaPhong <> d.MaPhong OR i.SoGhe <> d.SoGhe;
 
-    /* ---------- (1) Chỉ thêm/sửa vé của đơn đang CHO_THANH_TOAN (51006) ---------- */
-    -- Đơn mà vé thuộc về (sau khi sửa)
+    -- RB8 (51006)
     SELECT TOP (1) @ve = i.MaVe, @dh = dh.MaDonHang, @tt = dh.TrangThai
     FROM inserted AS i
     JOIN @VeDoi      AS x  ON x.MaVe = i.MaVe
     JOIN dbo.DON_HANG AS dh ON dh.MaDonHang = i.MaDonHang
     WHERE dh.TrangThai <> 'CHO_THANH_TOAN';
 
-    -- Đơn cũ của vé (trường hợp chuyển vé ra khỏi một đơn đã đóng)
     IF @ve IS NULL
         SELECT TOP (1) @ve = d.MaVe, @dh = dh.MaDonHang, @tt = dh.TrangThai
         FROM deleted AS d
@@ -71,9 +51,7 @@ BEGIN
         THROW 51006, @msg, 1;
     END
 
-    /* ---------- (2) RB1: mọi vé trong một đơn cùng một suất chiếu (51001) ---------- */
-    -- Bảng VE lúc này đã chứa cả vé mới, nên so vé mới với mọi vé khác cùng đơn là bắt được cả
-    -- trường hợp một câu INSERT nhiều vé khác suất vào cùng một đơn.
+    -- RB1 (51001)
     SET @ve = NULL;
     SELECT TOP (1) @ve = i.MaVe, @dh = i.MaDonHang, @sc = i.MaSuatChieu, @sc2 = v.MaSuatChieu
     FROM inserted AS i
@@ -88,10 +66,9 @@ BEGIN
         THROW 51001, @msg, 1;
     END
 
-    /* ---------- (3) RB5: bảng giá khớp loại ghế, định dạng, loại ngày (51002) ---------- */
+    -- RB5 (51002)
     SET @ve = NULL;
     SELECT TOP (1) @ve = i.MaVe, @bg = bg.MaBangGia,
-           -- CONCAT_WS nối các phần khác NULL bằng "; " → chỉ liệt kê đúng những tiêu chí bị lệch
            @lech = CONCAT_WS(N'; ',
                IIF(bg.LoaiGhe <> g.LoaiGhe,
                    CONCAT(N'loại ghế ', bg.LoaiGhe, N' nhưng ghế ', i.SoGhe, N' là ', g.LoaiGhe), NULL),
@@ -106,7 +83,7 @@ BEGIN
     JOIN dbo.SUAT_CHIEU AS sc ON sc.MaSuatChieu = i.MaSuatChieu
     WHERE bg.LoaiGhe <> g.LoaiGhe
        OR bg.DinhDangChieu <> sc.DinhDangChieu
-       OR (bg.LoaiNgay <> 'NGAY_LE' AND bg.LoaiNgay <> dbo.fn_LoaiNgay(sc.NgayChieu));  -- ngày lễ: không kiểm được
+       OR (bg.LoaiNgay <> 'NGAY_LE' AND bg.LoaiNgay <> dbo.fn_LoaiNgay(sc.NgayChieu));
 
     IF @ve IS NOT NULL
     BEGIN
@@ -115,7 +92,7 @@ BEGIN
         THROW 51002, @msg, 1;
     END
 
-    /* ---------- (4) RB5: GiaVe đúng bằng giá niêm yết (51003) ---------- */
+    -- RB5 (51003)
     SET @ve = NULL;
     SELECT TOP (1) @ve = i.MaVe, @bg = bg.MaBangGia, @gia = i.GiaVe, @giaBG = bg.GiaNiemYet
     FROM inserted AS i
@@ -131,7 +108,7 @@ BEGIN
         THROW 51003, @msg, 1;
     END
 
-    /* ---------- (5) RB9: giờ đặt của đơn phải trước giờ bắt đầu suất (51005) ---------- */
+    -- RB9 (51005)
     SET @ve = NULL;
     SELECT TOP (1) @ve = i.MaVe, @dh = dh.MaDonHang, @tg = dh.ThoiGianDat, @sc = t.MaSuatChieu, @bd = t.BatDau
     FROM inserted AS i
@@ -149,10 +126,7 @@ BEGIN
         THROW 51005, @msg, 1;
     END
 
-    /* ---------- (6) RB8: ThoiGianInVe theo trạng thái đơn (51004) ---------- */
-    -- Xét MỌI vé trong inserted, kể cả vé chỉ đổi giờ in vé:
-    --   đơn CHO_THANH_TOAN → giờ in vé phải rỗng
-    --   đơn DA_THANH_TOAN  → giờ in vé phải có và nằm trong [giờ đặt, giờ đặt + T phút]
+    -- RB8 (51004)
     SET @ve = NULL;
     SELECT TOP (1) @ve = i.MaVe, @dh = dh.MaDonHang, @tt = dh.TrangThai, @tg = dh.ThoiGianDat, @in = i.ThoiGianInVe
     FROM inserted AS i

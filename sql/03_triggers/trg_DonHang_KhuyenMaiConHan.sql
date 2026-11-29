@@ -1,16 +1,4 @@
--- 03_triggers/trg_DonHang_KhuyenMaiConHan.sql  (Người 3)
--- Câu 1.1: RB7(b) - khuyến mãi gắn vào đơn phải còn hạn vào ngày đặt đơn.
--- Quy ước: Hợp đồng chung mục 4d (trigger #21), 5 (mã 53101), 6b.
--- (RB7(a) khách phải sở hữu khuyến mãi: khóa ngoại ghép FK_DonHang_NhanKhuyenMai.
---  RB7(c) mỗi khuyến mãi dùng một lần: chỉ mục lọc UX_DonHang_KhuyenMai. Cả hai đã khai báo ở 01_schema.)
---
--- Điều kiện: NgayBatDau ≤ ngày của ThoiGianDat ≤ NgayKetThuc của khuyến mãi.
--- Chỉ xét đơn mới, hoặc đơn vừa đổi MaKhuyenMai hay ThoiGianDat; đơn cũ không đổi gì thì bỏ qua,
--- để việc sửa cột khác (TrangThai, TongTien) không bị chặn chỉ vì khuyến mãi nay đã hết hạn.
---
--- Các DML có thể vi phạm: INSERT DON_HANG có MaKhuyenMai; UPDATE DON_HANG.MaKhuyenMai;
--- UPDATE DON_HANG.ThoiGianDat (trg_DonHang_TrangThai đã khóa cột này, kiểm thêm cho chắc);
--- UPDATE KHUYEN_MAI.NgayBatDau/NgayKetThuc (do trg_KhuyenMai_ThoiHan kiểm).
+-- trg_DonHang_KhuyenMaiConHan: RB7(b) khi gắn khuyến mãi vào đơn, câu 1.1 → 53101
 USE CGV_Nhom4;
 GO
 SET ANSI_NULLS ON;
@@ -24,7 +12,6 @@ AS
 BEGIN
     SET NOCOUNT ON;
     IF NOT EXISTS (SELECT 1 FROM inserted) RETURN;
-    -- UPDATE không đụng MaKhuyenMai lẫn ThoiGianDat (ví dụ trigger TongTien ghi TongTien) thì thôi
     IF EXISTS (SELECT 1 FROM deleted) AND NOT UPDATE(MaKhuyenMai) AND NOT UPDATE(ThoiGianDat) RETURN;
 
     DECLARE @dh VARCHAR(10), @km VARCHAR(10), @tg DATETIME2(0), @bd DATE, @kt DATE, @msg NVARCHAR(400);
@@ -33,10 +20,10 @@ BEGIN
                    @bd = km.NgayBatDau, @kt = km.NgayKetThuc
     FROM inserted AS i
     LEFT JOIN deleted     AS d  ON d.MaDonHang = i.MaDonHang
-    JOIN dbo.KHUYEN_MAI   AS km ON km.MaKhuyenMai = i.MaKhuyenMai      -- đơn không có khuyến mãi tự bị loại
-    WHERE (d.MaDonHang IS NULL                                          -- đơn mới
-           OR d.MaKhuyenMai IS NULL OR d.MaKhuyenMai <> i.MaKhuyenMai   -- vừa gắn hoặc đổi khuyến mãi
-           OR d.ThoiGianDat <> i.ThoiGianDat)                           -- vừa đổi giờ đặt
+    JOIN dbo.KHUYEN_MAI   AS km ON km.MaKhuyenMai = i.MaKhuyenMai
+    WHERE (d.MaDonHang IS NULL
+           OR d.MaKhuyenMai IS NULL OR d.MaKhuyenMai <> i.MaKhuyenMai
+           OR d.ThoiGianDat <> i.ThoiGianDat)
       AND CAST(i.ThoiGianDat AS DATE) NOT BETWEEN km.NgayBatDau AND km.NgayKetThuc;
 
     IF @dh IS NOT NULL
