@@ -1,12 +1,258 @@
 % =====================================================================
 \subsection{Câu 2.1: Thủ tục thêm, sửa, xóa suất chiếu}
 
-\canbosung{Trình bày sp\_SuatChieu\_Them, sp\_SuatChieu\_Sua, sp\_SuatChieu\_Xoa trên bảng SUAT\_CHIEU: tham số, các kiểm tra và thông báo lỗi (52001--52011), khi nào được xóa và vì sao cần xóa (xem quy định ở Mục \ref{sec:suaxoa}), mã nguồn và ví dụ minh họa.}
+\label{sec:21}
+Ba thủ tục \texttt{sp\_SuatChieu\_Them}, \texttt{sp\_SuatChieu\_Sua}, \texttt{sp\_SuatChieu\_Xoa} thêm, sửa và xóa dữ liệu của bảng \textbf{SUAT\_CHIEU}. Đây là bảng trung tâm của lịch chiếu: mỗi suất gắn với một phim, một phòng chiếu và là nơi vé tham chiếu tới. Ứng dụng (màn hình 3.1) chỉ ghi vào SUAT\_CHIEU qua ba thủ tục này. Mỗi thủ tục kiểm tra đầy đủ dữ liệu đầu vào trước khi ghi, và khi dữ liệu không hợp lệ thì báo một mã lỗi riêng kèm thông báo nêu rõ giá trị gây lỗi.
+
+\subsubsection{Tham số}
+
+Thủ tục thêm và sửa có cùng 8 tham số, theo đúng thứ tự cột của bảng; thủ tục xóa chỉ nhận mã suất chiếu.
+
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+{\small
+\begin{tabularx}{\textwidth}{|L{3.4cm}|L{2.2cm}|Y|}
+\hline
+\textbf{Tham số} & \textbf{Kiểu} & \textbf{Ý nghĩa} \\
+\hline
+@MaSuatChieu & VARCHAR(10) & Mã suất chiếu: mã mới khi thêm, mã của suất cần sửa hoặc xóa \\
+\hline
+@MaPhim & VARCHAR(10) & Phim được chiếu \\
+\hline
+@MaChiNhanh & VARCHAR(10) & Chi nhánh có phòng chiếu \\
+\hline
+@MaPhong & VARCHAR(5) & Phòng chiếu trong chi nhánh (khóa của thực thể yếu PHONG\_CHIEU là cặp chi nhánh, phòng) \\
+\hline
+@NgayChieu & DATE & Ngày chiếu \\
+\hline
+@KhungGioChieu & TIME(0) & Giờ bắt đầu chiếu \\
+\hline
+@DinhDangChieu & VARCHAR(4) & 2D, 3D hoặc IMAX \\
+\hline
+@LongTieng & CHAR(1) & Y: lồng tiếng; N: phụ đề \\
+\hline
+\end{tabularx}
+}
+\captionof{table}{Tham số của thủ tục thêm và sửa suất chiếu}
+\end{center}
+
+Trước khi kiểm tra, các tham số chuỗi được cắt khoảng trắng ở hai đầu; \texttt{DinhDangChieu} và \texttt{LongTieng} được đổi sang chữ hoa. Chuỗi rỗng hoặc chỉ gồm khoảng trắng được xem là thiếu dữ liệu, vì ô nhập để trống trên form web được gửi lên dưới dạng chuỗi rỗng chứ không phải NULL.
+
+\subsubsection{Các kiểm tra và thông báo lỗi}
+
+Các kiểm tra được thực hiện theo thứ tự trong bảng; gặp lỗi đầu tiên thì thủ tục dừng và báo lỗi, không ghi gì vào bảng.
+
+{\small
+\renewcommand{\arraystretch}{1.25}
+\begin{longtable}{|L{1.25cm}|L{5.3cm}|L{1.6cm}|L{6.3cm}|}
+\hline
+\textbf{Mã lỗi} & \textbf{Kiểm tra} & \textbf{Thủ tục} & \textbf{Ví dụ thông báo} \\
+\hline
+\endfirsthead
+\hline
+\textbf{Mã lỗi} & \textbf{Kiểm tra} & \textbf{Thủ tục} & \textbf{Ví dụ thông báo} \\
+\hline
+\endhead
+52001 & Thiếu tham số (NULL, rỗng); \texttt{LongTieng} không phải Y/N & Thêm, Sửa, Xóa & Suất chiếu: thiếu MaPhim \\
+\hline
+52002 & Mã suất chiếu đã tồn tại & Thêm & Suất chiếu: mã đã tồn tại (TSC1) \\
+\hline
+52003 & Phim không tồn tại & Thêm, Sửa & Suất chiếu: phim không tồn tại (TPH9) \\
+\hline
+52004 & Phòng không thuộc chi nhánh & Thêm, Sửa & Suất chiếu: phòng không tồn tại ở chi nhánh (TCN1-TP9) \\
+\hline
+52005 & Ngày chiếu trước ngày khởi chiếu của phim; thời điểm bắt đầu đã qua & Thêm, Sửa & Suất chiếu: thời điểm chiếu đã qua (27/11/2026 08:00) \\
+\hline
+52006 & Phim không có định dạng chiếu này; định dạng chiếu khác loại phòng (RB3) & Thêm, Sửa & Suất chiếu: định dạng 3D không khớp phòng TCN1-TP1 (2D) \\
+\hline
+52007 & Chồng giờ với suất khác cùng phòng (RB4) & Thêm, Sửa & Suất chiếu: chồng giờ với suất TSC1 (19:30--21:30) tại TCN1-TP1 \\
+\hline
+52008 & Suất chiếu không tồn tại & Sửa, Xóa & Suất chiếu: không tồn tại (TSC99) \\
+\hline
+52009 & Suất chiếu đã bắt đầu chiếu & Sửa, Xóa & Suất chiếu: đã diễn ra, không sửa hoặc xóa được (TSC9, 27/11/2026 19:00) \\
+\hline
+52010 & Suất đã có vé mà thay đổi cột khác \texttt{LongTieng} & Sửa & Suất chiếu: đã có 1 vé, chỉ được sửa LongTieng (TSC2) \\
+\hline
+52011 & Suất còn vé & Xóa & Suất chiếu: đã có 1 vé, không xóa được (TSC2) \\
+\hline
+\end{longtable}
+\captionof{table}{Mã lỗi của các thủ tục câu 2.1}
+}
+
+Thông báo lỗi 52001 chứa đúng tên tham số bị thiếu, nhờ đó ứng dụng tô đỏ đúng ô nhập tương ứng. Các mã 52005--52011 được ứng dụng hiển thị kèm ô nhập liên quan (ngày, định dạng, giờ chiếu).
+
+\textbf{Thủ tục thêm} kiểm tra lần lượt 52001 $\rightarrow$ 52002 $\rightarrow$ 52003 $\rightarrow$ 52004 $\rightarrow$ 52005 $\rightarrow$ 52006 $\rightarrow$ 52007 rồi mới \texttt{INSERT}.
+
+\textbf{Thủ tục sửa} theo quy định ở Mục \ref{sec:suaxoa}:
+\begin{enumerate}[nosep]
+    \item Kiểm tra 52001, 52008 và 52009 (suất cũ đã bắt đầu thì không sửa được).
+    \item Gọi \texttt{sp\_XuLyDonQuaHan} để dọn các đơn quá hạn, rồi đếm số vé của suất.
+    \item Nếu suất đã có vé: so từng tham số với giá trị đang lưu; khác ở bất kỳ cột nào ngoài \texttt{LongTieng} thì báo 52010, ngược lại chỉ cập nhật \texttt{LongTieng}. Gửi lại đúng giá trị cũ không bị xem là lỗi.
+    \item Nếu suất chưa có vé: kiểm tra 52003--52007 như thủ tục thêm rồi cập nhật cả dòng. Khi xét chồng giờ, thủ tục bỏ qua chính suất đang sửa, nên dời một suất lùi 15 phút không bị báo chồng với vị trí cũ của nó.
+\end{enumerate}
+
+\textbf{Thủ tục xóa} kiểm tra 52001, 52008, 52009; gọi \texttt{sp\_XuLyDonQuaHan}; nếu suất còn vé thì báo 52011, ngược lại mới \texttt{DELETE}.
+
+\subsubsection{Một số điểm thiết kế}
+
+\begin{itemize}
+    \item \textbf{Kiểm tra trước, ghi sau.} Mọi kiểm tra nằm trước khối \texttt{BEGIN TRY}; chỉ câu lệnh ghi nằm trong \texttt{BEGIN TRY \ldots{} BEGIN TRAN \ldots{} COMMIT}. Khối \texttt{CATCH} hủy giao dịch rồi \texttt{THROW} lại nguyên lỗi, nên lỗi do trigger báo (ví dụ 52201, 52101) hay lỗi khóa ngoại 547 vẫn đi thẳng lên ứng dụng. \texttt{SET XACT\_ABORT ON} bảo đảm giao dịch bị hủy khi có lỗi giữa chừng.
+    \item \textbf{Thời điểm của suất mới.} Hợp đồng chung của nhóm quy định thời điểm bắt đầu, kết thúc của suất chiếu lấy từ view \texttt{v\_SuatChieuThoiGian}. Với suất \emph{chưa} ghi vào bảng (khi thêm, hoặc giờ mới khi sửa), view chưa có dòng của suất đó, nên thủ tục tính bằng đúng công thức của view: ngày chiếu cộng số giây của khung giờ, cộng thời lượng phim. Các suất có sẵn để so sánh vẫn lấy từ view. Nhờ dùng kiểu \texttt{DATETIME2}, suất qua nửa đêm được so đúng.
+    \item \textbf{Trùng giờ bắt đầu.} Hai suất cùng phòng, cùng ngày, cùng giờ bắt đầu bị ràng buộc \texttt{UQ\_SuatChieu\_KhungGio} chặn với lỗi 2627. Thủ tục bắt trường hợp này ở bước 52007, nên người dùng nhận thông báo dễ hiểu thay vì lỗi trùng khóa.
+    \item \textbf{Vé được tính.} Số vé của suất gồm vé của đơn đã thanh toán và vé của đơn đang giữ chỗ chưa quá T phút. Vé của đơn đã quá hạn bị \texttt{sp\_XuLyDonQuaHan} xóa trước khi đếm, nên không khóa suất. Bảng kết quả của \texttt{sp\_XuLyDonQuaHan} được hứng vào một bảng biến (\texttt{INSERT INTO @kq EXEC}) để không lọt ra ứng dụng: nếu lọt ra, thư viện pyodbc chỉ đọc bảng đầu tiên và có thể bỏ sót lỗi 52010, 52011 phía sau.
+    \item \textbf{Quan hệ với trigger.} Thủ tục kiểm tra RB3 (52005, 52006) và RB4 (52007) để báo lỗi rõ ràng cho người dùng. Các trigger RB3 (Mục \ref{sec:rb3}) và RB4 (câu 2.2.1) vẫn cần, vì chúng chặn cả câu \texttt{INSERT}, \texttt{UPDATE} ghi thẳng vào bảng không qua thủ tục, và trường hợp hai người thêm suất cùng lúc cùng vượt qua bước kiểm tra của thủ tục.
+\end{itemize}
+
+\subsubsection{Khi nào được xóa suất chiếu và vì sao cần xóa}
+
+Theo quy định ở Mục \ref{sec:suaxoa}, chỉ xóa được suất chiếu \emph{chưa bắt đầu} và \emph{chưa có vé}. Thao tác xóa dùng để hủy suất xếp nhầm (sai phim, sai phòng, sai giờ) hoặc hủy lịch khi phòng cần bảo trì trước khi mở bán.
+\begin{itemize}
+    \item Suất đã bắt đầu hoặc đã chiếu được giữ lại làm dữ liệu lịch sử: thủ tục thống kê doanh thu (câu 2.3) và điều kiện đánh giá phim (RB11) dựa vào các suất này.
+    \item Suất đã có vé không được xóa vì khách đã giữ chỗ hoặc đã trả tiền, trong khi hệ thống không hỗ trợ đổi vé hay hoàn tiền (giả định của BTL1). Khóa ngoại \texttt{FK\_Ve\_SuatChieu} (NO ACTION) cũng không cho xóa; thủ tục kiểm tra trước để báo lỗi 52011 rõ ràng thay vì lỗi 547. Vé đang giữ chỗ chỉ khóa suất tạm thời: quá T phút mà chưa thanh toán thì vé bị dọn và suất xóa được.
+\end{itemize}
+
+\subsubsection{Mã nguồn}
+
+\lstinputlisting{code/05_crud_suatchieu.sql}
+
+\subsubsection{Minh họa}
+
+Tệp \texttt{05\_crud\_suatchieu\_test.sql} dựng dữ liệu thử trong một giao dịch: phòng TCN1-TP1 (2D) có suất TSC2 lúc 14:00 (1 vé đang giữ chỗ), TSC1 lúc 19:30 và TSC4 lúc 22:00 (chưa có vé); phòng TP2 có TSC3 (chỉ có vé của một đơn đã quá hạn) và TSC9 đã chiếu hôm qua; phim TPH1 dài 120 phút. Mỗi trường hợp chạy rồi hủy bằng \texttt{ROLLBACK}. Kết quả: 33/33 trường hợp đúng; một số dòng tiêu biểu:
+
+\begin{lstlisting}[style=ketqua]
+PASS A1 thêm suất 16:30 giữa TSC2 và TSC1
+PASS A3 thiếu mã phim (chuỗi rỗng) (52001) Suất chiếu: thiếu MaPhim
+PASS A9 chiếu trước ngày khởi chiếu (52005) Suất chiếu: ngày chiếu 05/12/2026 trước ngày khởi chiếu 28/12/2026 của phim TPH2
+PASS A12 suất 3D trong phòng 2D (52006) Suất chiếu: định dạng 3D không khớp phòng TCN1-TP1 (2D)
+PASS A14 cùng giờ bắt đầu với TSC1 (52007, không phải 2627) (52007) Suất chiếu: chồng giờ với suất TSC1 (19:30–21:30) tại TCN1-TP1
+PASS B1 dời TSC1 sang 19:45 (không tính chồng với chính nó)
+PASS B3 TSC2 có vé giữ chỗ: chỉ đổi lồng tiếng
+PASS B5 TSC2 có vé giữ chỗ: đổi giờ (52010) Suất chiếu: đã có 1 vé, chỉ được sửa LongTieng (TSC2)
+PASS B6 TSC3 chỉ có vé của đơn quá hạn: đổi giờ được
+PASS B8 sửa suất đã chiếu TSC9 (52009) Suất chiếu: đã diễn ra, không sửa hoặc xóa được (TSC9, 27/11/2026 19:00)
+PASS C1 xóa TSC1 chưa có vé
+PASS C2 xóa TSC2 có vé giữ chỗ (52011) Suất chiếu: đã có 1 vé, không xóa được (TSC2)
+PASS C3 xóa TSC3 chỉ có vé của đơn quá hạn
+\end{lstlisting}
+
+Trên dữ liệu mẫu (kịch bản demo \texttt{99\_demo.sql}, Phần 2), suất SC0012 đã bán 5 vé:
+
+\begin{lstlisting}[style=ketqua]
+=== Thêm suất 20:00 chồng giờ với SC0012 (19:00–21:11) tại CN01-P01 → mong đợi lỗi 52007
+   → Chặn đúng, lỗi 52007: Suất chiếu: chồng giờ với suất SC0012 (19:00–21:11) tại CN01-P01
+=== Sửa SC0012 (đã có vé): chỉ đổi lồng tiếng N → Y
+   → Chạy được.
+=== Sửa SC0012 (đã có vé): đổi giờ chiếu → mong đợi lỗi 52010
+   → Chặn đúng, lỗi 52010: Suất chiếu: đã có 5 vé, chỉ được sửa LongTieng (SC0012)
+=== Xóa SC0019 (chưa chiếu, chưa có vé)
+   → Chạy được.
+=== Xóa SC0012 (đã có vé) → mong đợi lỗi 52011
+   → Chặn đúng, lỗi 52011: Suất chiếu: đã có 5 vé, không xóa được (SC0012)
+\end{lstlisting}
 
 % =====================================================================
 \subsection{Câu 2.2.1: Trigger kiểm tra ràng buộc nghiệp vụ}
 
-\canbosung{Trình bày trigger RB4 (hai suất cùng phòng không chồng giờ): trg\_SuatChieu\_KhongChongLap, trg\_BoPhim\_ThoiLuong; liệt kê các thao tác DML có thể gây vi phạm (INSERT, UPDATE SUAT\_CHIEU; UPDATE ThoiLuong của BO\_PHIM); mã nguồn và ví dụ minh họa.}
+\label{sec:221}
+\subsubsection{Ràng buộc được chọn}
+
+Nhóm chọn \textbf{RB4}: hai suất chiếu trong cùng một phòng chiếu không được chồng lấp thời gian. Thời điểm bắt đầu của một suất là ngày chiếu cộng khung giờ chiếu; thời điểm kết thúc bằng thời điểm bắt đầu cộng thời lượng của phim. Hai suất $a$, $b$ cùng phòng chồng giờ khi
+\[
+a.\texttt{BatDau} < b.\texttt{KetThuc} \quad\text{và}\quad b.\texttt{BatDau} < a.\texttt{KetThuc}.
+\]
+Suất sau bắt đầu đúng lúc suất trước kết thúc thì không tính là chồng giờ. Thời điểm bắt đầu và kết thúc lấy từ view \texttt{v\_SuatChieuThoiGian} (Mục \ref{sec:helpers}), kiểu \texttt{DATETIME2} có cả ngày, nên suất 23:00 kéo qua nửa đêm vẫn được so đúng với suất 00:30 của ngày hôm sau.
+
+Ràng buộc này không viết được bằng khai báo: nó so sánh nhiều dòng của SUAT\_CHIEU với nhau và cần thời lượng ở bảng BO\_PHIM. Ràng buộc \texttt{UQ\_SuatChieu\_KhungGio} chỉ chặn được hai suất cùng phòng có \emph{cùng} giờ bắt đầu.
+
+\subsubsection{Các thao tác DML có thể gây vi phạm}
+
+Vì thời gian của suất phụ thuộc vào cả SUAT\_CHIEU lẫn BO\_PHIM, RB4 có thể bị phá từ hai bảng:
+
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+{\small
+\begin{tabularx}{\textwidth}{|L{2.6cm}|L{4.6cm}|Y|}
+\hline
+\textbf{Bảng} & \textbf{Thao tác} & \textbf{Vì sao gây vi phạm} \\
+\hline
+SUAT\_CHIEU & \texttt{INSERT} & Suất mới rơi vào khoảng thời gian của suất có sẵn, hoặc hai suất mới trong cùng câu lệnh chồng lên nhau \\
+\hline
+SUAT\_CHIEU & \texttt{UPDATE} \texttt{NgayChieu}, \texttt{KhungGioChieu} & Dời suất sang giờ đã có suất khác \\
+\hline
+SUAT\_CHIEU & \texttt{UPDATE} \texttt{MaChiNhanh}, \texttt{MaPhong} & Chuyển suất sang phòng đang có suất khác cùng giờ \\
+\hline
+SUAT\_CHIEU & \texttt{UPDATE} \texttt{MaPhim} & Đổi sang phim dài hơn, suất kéo dài lấn sang suất sau \\
+\hline
+BO\_PHIM & \texttt{UPDATE} \texttt{ThoiLuong} (tăng) & Mọi suất của phim kéo dài theo, có thể lấn sang suất sau cùng phòng \\
+\hline
+\end{tabularx}
+}
+\captionof{table}{Thao tác DML có thể vi phạm RB4}
+\end{center}
+
+Các thao tác còn lại không làm RB4 bị vi phạm: xóa suất chiếu, sửa \texttt{LongTieng} hay \texttt{DinhDangChieu}, giảm thời lượng phim, thêm phim mới (chưa có suất). Mỗi bảng có một trigger:
+
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+{\small
+\begin{tabularx}{\textwidth}{|L{4.4cm}|L{3.8cm}|Y|L{1.2cm}|}
+\hline
+\textbf{Trigger} & \textbf{Bảng, sự kiện} & \textbf{Kiểm tra} & \textbf{Mã lỗi} \\
+\hline
+trg\_SuatChieu\_KhongChongLap & SUAT\_CHIEU: AFTER INSERT, UPDATE & Mỗi suất mới hoặc vừa sửa không chồng giờ với suất khác cùng phòng & 52201 \\
+\hline
+trg\_BoPhim\_ThoiLuong & BO\_PHIM: AFTER UPDATE (\texttt{ThoiLuong}) & Các suất của phim vừa tăng thời lượng không lấn sang suất khác cùng phòng & 52201 \\
+\hline
+\end{tabularx}
+}
+\captionof{table}{Hai trigger RB4}
+\end{center}
+
+\subsubsection{Thiết kế các trigger}
+
+\begin{itemize}
+    \item \textbf{AFTER kèm ROLLBACK.} SQL Server không có trigger BEFORE như trong bài giảng. Trigger AFTER chạy khi dữ liệu mới đã nằm trong bảng; gặp vi phạm thì \texttt{ROLLBACK} để hủy câu lệnh rồi \texttt{THROW 52201} kèm thông báo.
+    \item \textbf{Xét cả tập dòng.} Trigger chạy một lần cho cả câu lệnh, nên \texttt{trg\_SuatChieu\_KhongChongLap} kết \emph{mọi} dòng của \texttt{inserted} với view, và so mỗi dòng với mọi suất khác cùng phòng (điều kiện \texttt{MaSuatChieu} khác nhau). Lúc trigger AFTER chạy, bảng đã chứa các dòng mới, nên một câu \texttt{INSERT} hai suất chồng lên nhau cũng bị bắt.
+    \item \textbf{Thoát sớm.} Với câu \texttt{UPDATE}, trigger trên SUAT\_CHIEU thoát ngay nếu không cột nào trong \texttt{NgayChieu}, \texttt{KhungGioChieu}, \texttt{MaPhim}, \texttt{MaChiNhanh}, \texttt{MaPhong} bị sửa (kiểm tra bằng hàm \texttt{UPDATE(cột)}). Trigger trên BO\_PHIM chỉ chạy khi \texttt{ThoiLuong} đổi, và chỉ xét những phim có thời lượng mới lớn hơn thời lượng cũ (kết \texttt{inserted} với \texttt{deleted}), vì giảm thời lượng không thể gây chồng giờ.
+    \item \textbf{Thông báo nêu đủ thông tin.} Thông báo nêu hai mã suất, khoảng thời gian của từng suất và chi nhánh, phòng, ví dụ: \texttt{Suất chiếu: TSC4 (05/12/2026 20:00–21:30) chồng giờ với suất TSC1 (05/12/2026 19:30–21:30) tại TCN1-TP1}.
+    \item \textbf{Thứ tự với trigger RB3.} Trên SUAT\_CHIEU còn trigger \texttt{trg\_SuatChieu\_HopLe} (RB3, Mục \ref{sec:rb3}), được đặt chạy trước bằng \texttt{sp\_settriggerorder}. Một suất vừa sai định dạng phòng vừa chồng giờ luôn báo lỗi RB3 trước, nên kết quả không phụ thuộc thứ tự SQL Server tự chọn.
+\end{itemize}
+
+\textbf{Vì sao thủ tục câu 2.1 đã kiểm tra mà vẫn cần trigger.} Thủ tục chỉ kiểm tra khi dữ liệu đi qua thủ tục, và kiểm tra trước khi ghi. Trigger bảo vệ ràng buộc với mọi đường ghi: câu \texttt{INSERT}, \texttt{UPDATE} trực tiếp, hai người thêm suất cùng lúc, và việc sửa thời lượng phim, vốn không đi qua thủ tục nào của SUAT\_CHIEU.
+
+\subsubsection{Mã nguồn}
+
+\lstinputlisting{code/trg_SuatChieu_KhongChongLap.sql}
+\lstinputlisting{code/trg_BoPhim_ThoiLuong.sql}
+
+\subsubsection{Minh họa}
+
+Hai tệp \texttt{trg\_SuatChieu\_KhongChongLap\_test.sql} (12/12 trường hợp đúng) và \texttt{trg\_BoPhim\_ThoiLuong\_test.sql} (7/7) dùng phòng TCN1-TP1 có TSC1 lúc 19:30 (phim 120 phút, kết thúc 21:30) và TSC3 lúc 23:00 (phim 90 phút, kết thúc 00:30 hôm sau):
+
+\begin{lstlisting}[style=ketqua]
+PASS A1 suất 21:30–23:00 vừa khít giữa hai suất
+PASS A4 một câu INSERT 2 suất nối tiếp
+PASS B1 (52201) Suất chiếu: TSC4 (05/12/2026 20:00–21:30) chồng giờ với suất TSC1 (05/12/2026 19:30–21:30) tại TCN1-TP1
+PASS B2 (52201) Suất chiếu: TSC4 (06/12/2026 10:00–12:00) chồng giờ với suất TSC5 (06/12/2026 11:00–13:00) tại TCN1-TP1
+PASS B4 (52201) Suất chiếu: TSC1 (05/12/2026 19:30–23:30) chồng giờ với suất TSC3 (05/12/2026 23:00–00:30) tại TCN1-TP1
+PASS B6 (52201) Suất chiếu: TSC4 (06/12/2026 00:00–01:30) chồng giờ với suất TSC3 (05/12/2026 23:00–00:30) tại TCN1-TP1
+PASS B7 (2627) Violation of UNIQUE KEY constraint 'UQ_SuatChieu_KhungGio'. ...
+PASS A4 tăng TPH1 lên 210 phút, kết thúc đúng 23:00
+PASS B1 (52201) Phim: tăng thời lượng TPH1 từ 120 lên 220 phút làm suất TSC1 (05/12/2026 19:30–23:10) chồng giờ với suất TSC3 (23:00–00:30) tại TCN1-TP1
+\end{lstlisting}
+
+Trường hợp B2 là một câu \texttt{INSERT} hai suất mới chồng lên nhau; B4 đổi TSC1 sang phim dài 240 phút; B6 là suất 00:00 ngày hôm sau chồng lên phần qua nửa đêm của TSC3; B7 cho thấy hai suất cùng giờ bắt đầu bị \texttt{UQ\_SuatChieu\_KhungGio} chặn trước khi trigger chạy.
+
+Trên dữ liệu mẫu (\texttt{99\_demo.sql}, Phần 3), SC0012 (19:00–21:11) và SC0013 (21:30–00:30) cùng phòng CN01-P01, cách nhau 19 phút:
+
+\begin{lstlisting}[style=ketqua]
+=== Dời SC0013 lên 21:20 (vẫn sau 21:11)
+   → Chạy được.
+=== Dời SC0013 lên 21:00 (SC0012 chưa hết) → mong đợi lỗi 52201
+   → Chặn đúng, lỗi 52201: Suất chiếu: SC0013 (29/11/2026 21:00–00:00) chồng giờ với suất SC0012 (29/11/2026 19:00–21:11) tại CN01-P01
+=== Tăng thời lượng PH001 lên 160 phút: SC0012 kết thúc 21:40, đè SC0013 → mong đợi lỗi 52201
+   → Chặn đúng, lỗi 52201: Phim: tăng thời lượng PH001 từ 131 lên 160 phút làm suất SC0012 (29/11/2026 19:00–21:40) chồng giờ với suất SC0013 (21:30–00:30) tại CN01-P01
+\end{lstlisting}
 
 % =====================================================================
 \subsection{Câu 2.2.2: Trigger tính thuộc tính dẫn xuất \texttt{TongTien}}

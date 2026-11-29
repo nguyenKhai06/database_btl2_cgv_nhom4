@@ -409,9 +409,127 @@ Trong trigger AFTER, bảng DANG\_KY\_CA (hoặc CA\_TRUC) đã mang dữ liệu
 \lstinputlisting{code/trg_DangKyCa_KhongTrung.sql}
 \lstinputlisting{code/trg_CaTruc_KhongTrung.sql}
 
-\subsubsection{Các ràng buộc ngữ nghĩa còn lại}
+\subsubsection{Trigger suất chiếu hợp lệ: \texttt{trg\_SuatChieu\_HopLe}, \texttt{trg\_BoPhim\_NgayKhoiChieu}, \texttt{trg\_DinhDangPhim\_Xoa}, \texttt{trg\_PhongChieu\_LoaiPhong} (RB3)}\label{sec:rb3}
 
-\canbosung{Trình bày trigger RB3, RB12, trigger tham gia toàn phần và rời nhau, thủ tục sp\_KiemTraToanPhan (mục đích, thao tác DML gây vi phạm, mã lỗi 52101--52501, mã nguồn).}
+\textbf{Ràng buộc.} Mỗi suất chiếu phải thỏa ba điều kiện: (a) ngày chiếu không trước ngày khởi chiếu của phim; (b) định dạng chiếu nằm trong các định dạng của phim (DINH\_DANG\_PHIM); (c) định dạng chiếu trùng loại phòng chiếu.
+
+\textbf{Thao tác DML có thể gây vi phạm.} Ba điều kiện liên quan đến bốn bảng, nên ràng buộc có thể bị phá từ cả bốn phía; mỗi phía có một trigger, cùng mã lỗi 52101:
+
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+{\small
+\begin{tabularx}{\textwidth}{|L{4.3cm}|L{3.5cm}|Y|}
+\hline
+\textbf{Trigger} & \textbf{Bảng, sự kiện} & \textbf{Thao tác gây vi phạm} \\
+\hline
+trg\_SuatChieu\_HopLe & SUAT\_CHIEU: AFTER INSERT, UPDATE & Thêm suất; sửa \texttt{NgayChieu}, \texttt{MaPhim}, \texttt{DinhDangChieu}, \texttt{MaChiNhanh}, \texttt{MaPhong}. Xét lần lượt (a), (b), (c) \\
+\hline
+trg\_BoPhim\_NgayKhoiChieu & BO\_PHIM: AFTER UPDATE (\texttt{NgayKhoiChieu}) & Dời ngày khởi chiếu ra sau ngày chiếu của một suất đã xếp; dời sớm hơn không bao giờ vi phạm nên không xét \\
+\hline
+trg\_DinhDangPhim\_Xoa & DINH\_DANG\_PHIM: AFTER UPDATE, DELETE & Bỏ hoặc đổi một định dạng của phim trong khi còn suất dùng định dạng đó \\
+\hline
+trg\_PhongChieu\_LoaiPhong & PHONG\_CHIEU: AFTER UPDATE (\texttt{LoaiPhong}) & Đổi loại phòng trong khi phòng còn suất khác định dạng \\
+\hline
+\end{tabularx}
+}
+\captionof{table}{Bốn trigger RB3}
+\end{center}
+
+Các thao tác còn lại không phá được RB3: thêm phim mới (chưa có suất), thêm định dạng cho phim, thêm phòng, xóa suất. Sửa khóa chính của BO\_PHIM hay PHONG\_CHIEU đã bị khóa ngoại NO ACTION chặn.
+
+\textbf{Một số điểm thiết kế.}
+\begin{itemize}
+    \item \texttt{trg\_DinhDangPhim\_Xoa} chỉ báo lỗi khi cặp (phim, định dạng) bị bỏ còn suất dùng \emph{và} không còn trong bảng sau câu lệnh. Nhờ vậy một câu \texttt{UPDATE} đổi chéo 2D và 3D của cùng một phim không bị báo nhầm.
+    \item Trigger 9, 10, 11 xét \emph{mọi} suất, kể cả suất đã chiếu, để ràng buộc luôn đúng trên toàn bộ dữ liệu. Hệ quả: phòng đã từng chiếu không đổi được loại phòng; muốn chuyển một phòng 2D thành 3D thì tạo phòng mới.
+    \item Thủ tục câu 2.1 đã kiểm tra (a), (b), (c) với mã 52005, 52006 trước khi ghi, nên khi đi qua thủ tục, \texttt{trg\_SuatChieu\_HopLe} không phải chặn; trigger là lớp chặn cuối cho các câu ghi trực tiếp vào bảng.
+    \item \texttt{trg\_SuatChieu\_HopLe} được đặt chạy trước trigger RB4 trên cùng bảng bằng \texttt{sp\_settriggerorder}, nên suất vừa sai RB3 vừa chồng giờ luôn báo 52101.
+\end{itemize}
+
+\lstinputlisting{code/trg_SuatChieu_HopLe.sql}
+\lstinputlisting{code/trg_BoPhim_NgayKhoiChieu.sql}
+\lstinputlisting{code/trg_DinhDangPhim_Xoa.sql}
+\lstinputlisting{code/trg_PhongChieu_LoaiPhong.sql}
+
+\subsubsection{Trigger phân cấp nhân sự: \texttt{trg\_NhanVien\_PhanCap}, \texttt{trg\_ChiNhanh\_QuanLy} (RB12)}
+
+\textbf{Ràng buộc} (RB12 viết lại, Mục \ref{sec:rb}). Không ai tự quản lý chính mình (CHECK \texttt{CK\_NhanVien\_QuanLy}); phân cấp quản lý không tạo vòng lặp; cấp trên làm cùng chi nhánh với cấp dưới; người quản lý chi nhánh (\texttt{MaNVQuanLy}) làm tại chính chi nhánh đó và không có cấp trên; mọi nhân viên khác của chi nhánh đều có cấp trên. Ngoại lệ khi khởi tạo: lúc chi nhánh chưa có người quản lý, nhân viên được tạm để trống cấp trên (thứ tự nạp: tạo chi nhánh, tạo nhân viên, rồi gán người quản lý).
+
+\textbf{Thao tác DML có thể gây vi phạm:} \texttt{INSERT} NHAN\_VIEN; \texttt{UPDATE} NHAN\_VIEN ở \texttt{MaQuanLy}, \texttt{MaChiNhanh}; \texttt{UPDATE} \texttt{MaNVQuanLy} của CHI\_NHANH. Xóa nhân viên đang có cấp dưới hoặc đang quản lý chi nhánh đã bị khóa ngoại chặn.
+
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+{\small
+\begin{tabularx}{\textwidth}{|L{1.3cm}|Y|L{1.3cm}|}
+\hline
+\textbf{Bước} & \textbf{Kiểm tra của trg\_NhanVien\_PhanCap (NHAN\_VIEN: AFTER INSERT, UPDATE)} & \textbf{Mã lỗi} \\
+\hline
+(1) & Nhân viên đang là khách hàng (chuyên biệt hóa rời nhau, xem mục sau) & 52401 \\
+\hline
+(2) & Đi ngược chuỗi cấp trên từ mỗi dòng mới bằng CTE đệ quy; quay về chính nó là vòng lặp. Thông báo in cả đường đi, ví dụ TNV1 $\rightarrow$ TNV3 $\rightarrow$ TNV2 $\rightarrow$ TNV1 & 52301 \\
+\hline
+(3) & Cấp trên khác chi nhánh; xét cả \emph{cấp dưới} của người vừa bị sửa (chuyển một người sang chi nhánh khác mà bỏ lại cấp dưới cũng vi phạm) & 52301 \\
+\hline
+(4) & Người đang quản lý một chi nhánh bị chuyển sang chi nhánh khác hoặc bị gán cấp trên & 52301 \\
+\hline
+(5) & Không có cấp trên trong khi chi nhánh đã có quản lý và người này không phải quản lý & 52301 \\
+\hline
+\end{tabularx}
+}
+\captionof{table}{Các bước của trg\_NhanVien\_PhanCap}
+\end{center}
+
+\texttt{trg\_ChiNhanh\_QuanLy} (CHI\_NHANH: AFTER INSERT, UPDATE \texttt{MaNVQuanLy}) kiểm tra người quản lý mới làm tại chính chi nhánh đó (mã 52302), rồi \textbf{tự sắp lại cấp trên} trong chi nhánh bằng một câu \texttt{UPDATE}: người quản lý mới không còn cấp trên; những người khác của chi nhánh đang không có cấp trên (gồm người quản lý cũ) nhận người quản lý mới làm cấp trên. Cấp dưới của người quản lý cũ giữ nguyên.
+
+Bước tự sắp lại là cần thiết vì SQL Server không có ràng buộc trì hoãn: trigger kiểm tra sau từng câu lệnh. Nếu đổi CHI\_NHANH trước, người quản lý mới vẫn còn cấp trên nên bị chặn; nếu bỏ cấp trên của người đó trước, người đó chưa là quản lý nên bị \texttt{trg\_NhanVien\_PhanCap} chặn. Thứ tự nào cũng bị chặn, nên trigger 15 thực hiện các thay đổi bắt buộc đi kèm trong cùng giao dịch; câu \texttt{UPDATE} đó kích hoạt \texttt{trg\_NhanVien\_PhanCap} kiểm tra lại kết quả cuối. Trigger này chỉ đọc CHI\_NHANH nên không có vòng kích hoạt; nếu nó báo lỗi, cả việc đổi CHI\_NHANH cũng bị hủy. Ví dụ, đổi quản lý chi nhánh chỉ cần một câu:
+
+\begin{lstlisting}
+UPDATE dbo.CHI_NHANH SET MaNVQuanLy = 'ND006', NgayNhanChuc = '2026-11-29' WHERE MaChiNhanh = 'CN01';
+-- ND006: MaQuanLy = NULL; ND001 (quản lý cũ): MaQuanLy = 'ND006'
+\end{lstlisting}
+
+\lstinputlisting{code/trg_NhanVien_PhanCap.sql}
+\lstinputlisting{code/trg_ChiNhanh_QuanLy.sql}
+
+\subsubsection{Chuyên biệt hóa rời nhau: \texttt{trg\_KhachHang\_RoiNhau}}
+
+\textbf{Ràng buộc.} NGUOI\_DUNG được chuyên biệt hóa rời nhau thành NHAN\_VIEN và KHACH\_HANG: một người dùng không được vừa là nhân viên vừa là khách hàng. Hai lớp con là hai bảng riêng cùng tham chiếu NGUOI\_DUNG, nên không ràng buộc khai báo nào ngăn cùng một mã xuất hiện ở cả hai bảng.
+
+\textbf{Thao tác DML có thể gây vi phạm:} \texttt{INSERT}, \texttt{UPDATE} KHACH\_HANG (bắt bởi \texttt{trg\_KhachHang\_RoiNhau}) và \texttt{INSERT}, \texttt{UPDATE} NHAN\_VIEN (bắt bởi bước (1) của \texttt{trg\_NhanVien\_PhanCap}); cả hai dùng mã 52401.
+
+\lstinputlisting{code/trg_KhachHang_RoiNhau.sql}
+
+\subsubsection{Tham gia toàn phần: \texttt{trg\_PhongChieu\_XoaCuoi}, \texttt{trg\_Ghe\_XoaCuoi}, \texttt{sp\_KiemTraToanPhan}}
+
+Như đã nêu ở thay đổi 9, ràng buộc toàn phần không chặn được lúc thêm dữ liệu, vì phần tử cha luôn phải được tạo trước phần tử con. Nhóm kết hợp hai cách:
+
+\begin{itemize}
+    \item \textbf{Trigger chặn xóa phần tử con cuối cùng} (mã 52501): \texttt{trg\_PhongChieu\_XoaCuoi} (PHONG\_CHIEU: AFTER DELETE) không cho chi nhánh mất phòng chiếu cuối cùng; \texttt{trg\_Ghe\_XoaCuoi} (GHE: AFTER DELETE, UPDATE) không cho phòng mất ghế cuối cùng, kể cả khi chuyển ghế sang phòng khác bằng \texttt{UPDATE}. PHONG\_CHIEU không cần bắt \texttt{UPDATE} vì phòng nào cũng có ghế tham chiếu tới, khóa ngoại đã chặn đổi khóa của phòng.
+    \item \textbf{Thủ tục \texttt{sp\_KiemTraToanPhan}} liệt kê vi phạm theo ba cột \texttt{LoaiRangBuoc}, \texttt{MaDoiTuong}, \texttt{MoTa}; kết quả rỗng nghĩa là dữ liệu hợp lệ. Thủ tục xét 11 loại: người dùng không thuộc lớp con nào; người dùng thuộc cả hai lớp con; chi nhánh không có phòng, không có nhân viên, chưa có người quản lý, không bán combo nào; phòng không có ghế; ca trực không có người đăng ký; nhân viên chưa đăng ký ca; combo không bán ở chi nhánh nào; đơn chưa hết hạn mà không có vé. Thủ tục được gọi ở cuối \texttt{08\_seed.sql} và trong kịch bản demo; trên dữ liệu mẫu, kết quả rỗng.
+\end{itemize}
+
+\textbf{Giới hạn đã biết.} (1) Phòng chiếu và chi nhánh không xóa được: muốn xóa phòng phải xóa hết ghế trước (khóa ngoại NO ACTION), mà trigger chặn xóa ghế cuối; tương tự với chi nhánh. Phòng, chi nhánh đã có suất chiếu vốn đã không xóa được vì khóa ngoại của SUAT\_CHIEU và VE, nên giới hạn này chỉ ảnh hưởng phòng tạo nhầm. (2) Các trường hợp toàn phần còn lại (nhân viên, combo, ca trực, chuyên biệt hóa) chỉ được thủ tục phát hiện, không có trigger chặn xóa: chặn xóa lượt đăng ký ca cuối hay chi nhánh bán cuối sẽ làm không thể xóa nhân viên nghỉ việc hay combo ngừng bán.
+
+\lstinputlisting{code/trg_PhongChieu_XoaCuoi.sql}
+\lstinputlisting{code/trg_Ghe_XoaCuoi.sql}
+\lstinputlisting{code/sp_KiemTraToanPhan.sql}
+
+\textbf{Minh họa.} Một số dòng kết quả của \texttt{RB3\_suatchieu\_test.sql}, \texttt{RB12\_nhanvien\_test.sql} và \texttt{ToanPhan\_test.sql}:
+
+\begin{lstlisting}[style=ketqua]
+PASS B1 thêm suất trước ngày khởi chiếu của TPH2 (52101) Suất chiếu: TSC5 chiếu ngày 05/12/2026 trước ngày khởi chiếu 28/12/2026 của phim TPH2
+PASS B8 vừa sai phòng vừa chồng giờ TSC1: RB3 chạy trước nên ra 52101 (52101) Suất chiếu: định dạng 3D của suất TSC5 không khớp phòng TCN1-TP1 (2D)
+PASS D2 một câu UPDATE đổi chéo 2D và 3D của TPH1
+PASS E3 đổi TP1 sang 3D khi còn suất 2D (kể cả suất đã chiếu) (52101) Phòng chiếu: không đổi TCN1-TP1 sang 3D vì còn 2 suất khác định dạng (ví dụ TSC1 2D)
+PASS B2 TNV1 nhận cấp trên TNV3 (TNV3 → TNV2 → TNV1) (52301) Nhân viên: phân cấp quản lý tạo vòng lặp (TNV1 → TNV3 → TNV2 → TNV1)
+PASS B4 chuyển TNV2 sang TCN2, bỏ lại cấp dưới TNV3 ở TCN1 (52301) Nhân viên: TNV3 làm ở TCN1 nhưng cấp trên TNV2 làm ở TCN2
+PASS C1 đổi quản lý TCN1 từ TNV1 sang TNV3: TNV3 hết cấp trên, TNV1 nhận TNV3, TNV2 giữ TNV1
+PASS C5 quản lý TCN1 là TNV5 đang làm ở TCN2 (52302) Chi nhánh: người quản lý TNV5 của TCN1 không làm tại TCN1 (đang làm ở TCN2)
+PASS D2 nhân viên TNV1 đăng ký làm khách hàng (52401) Khách hàng: TNV1 đang là nhân viên, không được đồng thời là khách hàng
+PASS B1 xóa phòng duy nhất TCN2-TP1 (52501) Phòng chiếu: không xóa được phòng cuối cùng của chi nhánh TCN2 (TP1)
+PASS B5 chuyển hết ghế của TP1 sang TP3 (52501) Ghế: phòng TCN1-TP1 không còn ghế nào (phòng phải có ít nhất một ghế)
+PASS C1 dữ liệu hiện có: 0 vi phạm (mong đợi 0)
+PASS C2 tạo 16 vi phạm thuộc 10 loại: thiếu 0, thừa 0 (mong đợi 0, 0)
+\end{lstlisting}
 
 \subsubsection{Kiểm thử}
 
@@ -445,6 +563,18 @@ RB11\_danhgia\_test.sql & 3 câu hợp lệ (kể cả đánh giá đúng ngày 
 RB13\_catruc\_test.sql & 3 câu hợp lệ (kể cả hai ca kề nhau); 5 câu vi phạm 53301 từ cả DANG\_KY\_CA và CA\_TRUC & 8/8 \\
 \hline
 test\_cau\_2\_3.sql & 7 trường hợp của hai thủ tục câu 2.3 & 7/7 \\
+\hline
+trg\_SuatChieu\_KhongChongLap\_test.sql & RB4 trên SUAT\_CHIEU: 4 câu hợp lệ (vừa khít giờ, khác phòng, sửa lồng tiếng, INSERT 2 suất nối tiếp); 6 câu vi phạm 52201 (kể cả INSERT 2 dòng chồng nhau, qua nửa đêm); 1 câu trùng giờ bắt đầu bị UQ chặn (2627) & 12/12 \\
+\hline
+trg\_BoPhim\_ThoiLuong\_test.sql & RB4 khi đổi thời lượng phim: 4 câu hợp lệ (tăng chưa chạm, giảm, kết thúc vừa đúng giờ suất sau); 2 câu vi phạm 52201, gồm một câu sửa 2 phim & 7/7 \\
+\hline
+05\_crud\_suatchieu\_test.sql & Câu 2.1: 14 trường hợp của thủ tục thêm, 12 của thủ tục sửa, 6 của thủ tục xóa, phủ đủ mã 52001--52011 & 33/33 \\
+\hline
+RB3\_suatchieu\_test.sql & 4 trigger RB3: 10 câu hợp lệ (kể cả đổi chéo 2D, 3D); 15 câu vi phạm 52101, gồm câu nhiều dòng và câu vừa sai RB3 vừa chồng giờ & 26/26 \\
+\hline
+RB12\_nhanvien\_test.sql & RB12 và rời nhau: 12 câu hợp lệ (kể cả đổi quản lý chi nhánh, đổi quản lý 2 chi nhánh trong một câu); 12 câu vi phạm 52301, 52302, 52401 & 25/25 \\
+\hline
+ToanPhan\_test.sql & Trigger chặn xóa phòng, ghế cuối (4 câu hợp lệ, 5 câu vi phạm 52501); sp\_KiemTraToanPhan trả rỗng trên dữ liệu mẫu và liệt kê đúng 16 vi phạm dựng sẵn & 12/12 \\
 \hline
 \end{tabularx}
 }
