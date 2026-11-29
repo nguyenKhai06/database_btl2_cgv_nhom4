@@ -1,4 +1,4 @@
--- 03_triggers/trg_DonHang_TruKhoCombo.sql
+-- trg_DonHang_TruKhoCombo: RB6 trừ tồn kho combo khi thanh toán, câu 1.1 → 53001, 53002
 USE CGV_Nhom4;
 GO
 SET ANSI_NULLS ON;

@@ -1,4 +1,4 @@
--- tests/RB11_danhgia_test.sql  (Người 3)
+-- tests/RB11_danhgia_test.sql
 -- Kiểm trg_DanhGiaPhim_DieuKien (RB11, mã 53201).
 -- Chạy sau run_all.sql. Mỗi dòng in ra phải bắt đầu bằng PASS. Không để lại dữ liệu.
 -- Đơn TDH1 xem suất đã chiếu hôm qua được nạp bằng cờ NAP_LICH_SU giống 08_seed.sql.

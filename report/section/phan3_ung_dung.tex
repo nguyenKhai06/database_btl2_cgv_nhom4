@@ -59,7 +59,7 @@ Thông báo lỗi được đặt cạnh ô nhập có liên quan. Chẳng hạn
 
 \subsection{Màn hình 3.2: Tra cứu và quản lý lịch chiếu}
 \label{sec:n4-schedule}
-Trang \texttt{/quan-ly} hiển thị danh sách suất chiếu bằng cách gọi \texttt{sp\_TraCuuSuatChieu}. Người dùng nhập năm tiêu chí: phim, chi nhánh, định dạng, từ ngày và đến ngày. Các lựa chọn Tất cả được truyền thành \texttt{NULL}. Kết quả cho biết phim, rạp, phòng, ngày, giờ bắt đầu/kết thúc, định dạng, lồng tiếng và số vé đã bán.
+Trang \texttt{/quan-ly} hiển thị danh sách suất chiếu bằng cách gọi \texttt{sp\_TraCuuSuatChieu}. Người dùng nhập 5 tiêu chí: phim, chi nhánh, định dạng, từ ngày và đến ngày. Các lựa chọn Tất cả được truyền thành \texttt{NULL}. Kết quả cho biết phim, rạp, phòng, ngày, giờ bắt đầu/kết thúc, định dạng, lồng tiếng và số vé đã bán.
 
 Người dùng có thể chọn nhanh ngày trên dải ngày, sắp xếp theo tiêu đề cột và chọn một suất để sửa hoặc xóa. Thao tác Sửa mở lại form của màn 3.1. Khi xóa từ danh sách, ứng dụng giữ bộ lọc để người dùng tiếp tục tra cứu.
 
@@ -158,11 +158,11 @@ Voucher phần trăm hoặc tiền cố định làm giảm tiền theo công th
 \label{fig:n4-thanh-toan}
 \end{figure}
 
-Trước khi thanh toán, ứng dụng kiểm tra lại chủ sở hữu, trạng thái, thời hạn, tồn kho và tổng tiền trong cùng giao dịch. Nếu giá combo hoặc giá trị ưu đãi đã thay đổi, ứng dụng hiển thị tổng mới và yêu cầu khách xác nhận lại. Đơn đã thanh toán được chuyển về hóa đơn khi gửi lại biểu mẫu; kho không bị trừ lần nữa.
+Trước khi thanh toán, ứng dụng kiểm tra lại chủ sở hữu, trạng thái, thời hạn, tồn kho và tổng tiền trong cùng giao dịch. Nếu giá combo hoặc giá trị ưu đãi đã thay đổi, ứng dụng hiển thị tổng mới và yêu cầu khách xác nhận lại. Nếu khách gửi lại biểu mẫu của một đơn đã thanh toán, ứng dụng chuyển sang trang hóa đơn và kho không bị trừ lần nữa.
 
 Các thao tác lưu combo, áp ưu đãi và thanh toán được thử lại tối đa ba lần khi SQL Server báo deadlock \texttt{1205}. Mỗi lần chạy lại cả giao dịch và các bước kiểm tra. Nếu vẫn lỗi hoặc gặp lỗi khác, ứng dụng thông báo cho người dùng; các thay đổi không thành công được rollback.
 
-Các mã phụ trợ của ứng dụng dùng dải \texttt{54000--54999} dành cho N4: \texttt{54101--54103} cho suất, ghế hoặc bảng giá không hợp lệ; \texttt{54104} khi không tìm thấy đơn của khách; \texttt{54105} khi đơn không còn chờ; \texttt{54106} khi ưu đãi không thuộc khách; \texttt{54107} khi ưu đãi đã dùng hoặc gắn ở đơn khác; \texttt{54108} khi tổng tiền thay đổi. Lỗi từ thủ tục và trigger của các phần trước cũng được chuyển thành thông báo trên giao diện.
+Các mã phụ trợ của ứng dụng dùng dải \texttt{54000--54999} dành cho ứng dụng: \texttt{54101--54103} cho suất, ghế hoặc bảng giá không hợp lệ; \texttt{54104} khi không tìm thấy đơn của khách; \texttt{54105} khi đơn không còn chờ; \texttt{54106} khi ưu đãi không thuộc khách; \texttt{54107} khi ưu đãi đã dùng hoặc gắn ở đơn khác; \texttt{54108} khi tổng tiền thay đổi. Lỗi từ thủ tục và trigger của các phần trước cũng được chuyển thành thông báo trên giao diện.
 
 Thanh toán hiện là mô phỏng. Ứng dụng chưa có hủy/hoàn tiền và chưa xét giá ngày lễ; giá vé hiện phân biệt ngày thường và cuối tuần theo \texttt{fn\_LoaiNgay}. CSDL chưa lưu đơn giá combo theo lịch sử, nên đơn đã trả chỉ liệt kê tên, số lượng combo và tổng đã chốt.
 

@@ -1,4 +1,4 @@
--- 03_triggers/trg_DanhGiaPhim_DieuKien.sql
+-- trg_DanhGiaPhim_DieuKien: RB11, câu 1.1 → 53201
 USE CGV_Nhom4;
 GO
 SET ANSI_NULLS ON;

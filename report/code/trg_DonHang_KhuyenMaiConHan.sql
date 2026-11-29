@@ -1,4 +1,4 @@
--- 03_triggers/trg_DonHang_KhuyenMaiConHan.sql
+-- trg_DonHang_KhuyenMaiConHan: RB7(b) khi gắn khuyến mãi vào đơn, câu 1.1 → 53101
 USE CGV_Nhom4;
 GO
 SET ANSI_NULLS ON;

@@ -1,4 +1,4 @@
--- tests/RB13_catruc_test.sql  (Người 3)
+-- tests/RB13_catruc_test.sql
 -- Kiểm trg_DangKyCa_KhongTrung và trg_CaTruc_KhongTrung (RB13, mã 53301).
 -- Chạy sau run_all.sql. Mỗi dòng in ra phải bắt đầu bằng PASS. Không để lại dữ liệu.
 USE CGV_Nhom4;

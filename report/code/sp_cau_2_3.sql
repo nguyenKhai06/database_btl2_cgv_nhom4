@@ -1,4 +1,4 @@
--- 06_procs.sql: hai thủ tục câu 2.3
+-- Câu 2.3 (a): truy vấn có WHERE, ORDER BY
 CREATE OR ALTER PROCEDURE dbo.sp_TraCuuSuatChieu
     @MaPhim     VARCHAR(10) = NULL,
     @MaChiNhanh VARCHAR(10) = NULL,
@@ -45,6 +45,7 @@ BEGIN
 END;
 GO
 
+-- Câu 2.3 (b): truy vấn có hàm gộp, GROUP BY, HAVING, WHERE, ORDER BY
 CREATE OR ALTER PROCEDURE dbo.sp_ThongKeDoanhThuPhim
     @TuNgay       DATE,
     @DenNgay      DATE,

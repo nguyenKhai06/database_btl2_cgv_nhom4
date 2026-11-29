@@ -1,8 +1,8 @@
--- tests/test_cau_2_3.sql  (Người 3)
+-- tests/test_cau_2_3.sql
 -- Kiểm tra sp_TraCuuSuatChieu và sp_ThongKeDoanhThuPhim.
 -- Tự chèn dữ liệu riêng (mã *9xx, không trùng dữ liệu mẫu), chạy xong ROLLBACK, không để lại gì.
 -- Chạy được sau khi 01_schema.sql có bảng thật; chạy được cả khi đã có hoặc chưa có 08_seed.sql.
--- Đơn đã thanh toán trong quá khứ được nạp bằng cờ NAP_LICH_SU giống 08_seed.sql (Hợp đồng mục 7).
+-- Đơn đã thanh toán trong quá khứ được nạp bằng cờ NAP_LICH_SU giống 08_seed.sql.
 USE CGV_Nhom4;
 GO
 -- sqlcmd bản ODBC mặc định tắt QUOTED_IDENTIFIER; DON_HANG có chỉ mục UNIQUE lọc nên phải bật

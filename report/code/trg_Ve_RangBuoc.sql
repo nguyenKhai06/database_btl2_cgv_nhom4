@@ -1,4 +1,4 @@
--- 03_triggers/trg_Ve_RangBuoc.sql
+-- trg_Ve_RangBuoc: RB1, RB5, RB8, RB9 trên VE, câu 1.1 → 51001–51006
 USE CGV_Nhom4;
 GO
 SET ANSI_NULLS ON;
@@ -18,6 +18,7 @@ BEGIN
             @bg VARCHAR(10), @lech NVARCHAR(300), @gia INT, @giaBG INT,
             @tg DATETIME2(0), @bd DATETIME2(0), @in DATETIME2(0), @msg NVARCHAR(400);
 
+    -- Vé chỉ đổi ThoiGianInVe (gán lúc thanh toán) chỉ kiểm RB8; kiểm cả 51006 thì thanh toán tự chặn chính nó
     DECLARE @VeDoi TABLE (MaVe VARCHAR(10) PRIMARY KEY);
     INSERT @VeDoi (MaVe)
     SELECT i.MaVe
@@ -28,6 +29,7 @@ BEGIN
        OR i.MaSuatChieu <> d.MaSuatChieu OR i.MaChiNhanh <> d.MaChiNhanh
        OR i.MaPhong <> d.MaPhong OR i.SoGhe <> d.SoGhe;
 
+    -- RB8 (51006)
     SELECT TOP (1) @ve = i.MaVe, @dh = dh.MaDonHang, @tt = dh.TrangThai
     FROM inserted AS i
     JOIN @VeDoi      AS x  ON x.MaVe = i.MaVe
@@ -49,6 +51,7 @@ BEGIN
         THROW 51006, @msg, 1;
     END
 
+    -- RB1 (51001)
     SET @ve = NULL;
     SELECT TOP (1) @ve = i.MaVe, @dh = i.MaDonHang, @sc = i.MaSuatChieu, @sc2 = v.MaSuatChieu
     FROM inserted AS i
@@ -63,6 +66,7 @@ BEGIN
         THROW 51001, @msg, 1;
     END
 
+    -- RB5 (51002)
     SET @ve = NULL;
     SELECT TOP (1) @ve = i.MaVe, @bg = bg.MaBangGia,
            @lech = CONCAT_WS(N'; ',
@@ -88,6 +92,7 @@ BEGIN
         THROW 51002, @msg, 1;
     END
 
+    -- RB5 (51003)
     SET @ve = NULL;
     SELECT TOP (1) @ve = i.MaVe, @bg = bg.MaBangGia, @gia = i.GiaVe, @giaBG = bg.GiaNiemYet
     FROM inserted AS i
@@ -103,6 +108,7 @@ BEGIN
         THROW 51003, @msg, 1;
     END
 
+    -- RB9 (51005)
     SET @ve = NULL;
     SELECT TOP (1) @ve = i.MaVe, @dh = dh.MaDonHang, @tg = dh.ThoiGianDat, @sc = t.MaSuatChieu, @bd = t.BatDau
     FROM inserted AS i
@@ -120,6 +126,7 @@ BEGIN
         THROW 51005, @msg, 1;
     END
 
+    -- RB8 (51004)
     SET @ve = NULL;
     SELECT TOP (1) @ve = i.MaVe, @dh = dh.MaDonHang, @tt = dh.TrangThai, @tg = dh.ThoiGianDat, @in = i.ThoiGianInVe
     FROM inserted AS i

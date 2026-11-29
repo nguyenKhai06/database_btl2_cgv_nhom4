@@ -1,4 +1,4 @@
--- tests/RB6_combo_test.sql  (Người 3)
+-- tests/RB6_combo_test.sql
 -- Kiểm trg_CoMuaCombo_TonKho và trg_DonHang_TruKhoCombo (RB6, mã 53001, 53002, 53003).
 -- Chạy sau run_all.sql. Mỗi dòng in ra phải bắt đầu bằng PASS. Không để lại dữ liệu.
 -- Mỗi ca tự dựng dữ liệu bằng #DungDuLieu vì trigger chặn sẽ ROLLBACK cả giao dịch.

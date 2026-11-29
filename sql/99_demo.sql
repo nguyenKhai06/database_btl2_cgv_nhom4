@@ -81,7 +81,7 @@ BEGIN TRY BEGIN TRAN;
     PRINT N'   → KHÔNG bị chặn!'; ROLLBACK;
 END TRY BEGIN CATCH IF @@TRANCOUNT > 0 ROLLBACK; EXEC #InKetQua 51005; END CATCH;
 GO
-PRINT N'=== RB3 (Người 2): xếp suất PH008 trước ngày khởi chiếu 18/12/2026 → mong đợi lỗi 52101';
+PRINT N'=== RB3: xếp suất PH008 trước ngày khởi chiếu 18/12/2026 → mong đợi lỗi 52101';
 BEGIN TRY BEGIN TRAN;
     DECLARE @Ngay DATE = (SELECT NgayChieu FROM dbo.SUAT_CHIEU WHERE MaSuatChieu = 'SC0012');
     INSERT dbo.SUAT_CHIEU (MaSuatChieu, NgayChieu, KhungGioChieu, DinhDangChieu, LongTieng, MaPhim, MaChiNhanh, MaPhong)
@@ -143,7 +143,7 @@ BEGIN TRY BEGIN TRAN;
     PRINT N'   → KHÔNG bị chặn!'; ROLLBACK;
 END TRY BEGIN CATCH IF @@TRANCOUNT > 0 ROLLBACK; EXEC #InKetQua 53201; END CATCH;
 GO
-PRINT N'=== RB12 (Người 2): ND006 làm ở CN01 nhận cấp trên là ND002 làm ở CN02 → mong đợi lỗi 52301';
+PRINT N'=== RB12: ND006 làm ở CN01 nhận cấp trên là ND002 làm ở CN02 → mong đợi lỗi 52301';
 BEGIN TRY BEGIN TRAN;
     UPDATE dbo.NHAN_VIEN SET MaQuanLy = 'ND002' WHERE MaNhanVien = 'ND006';
     PRINT N'   → KHÔNG bị chặn!'; ROLLBACK;
@@ -167,20 +167,20 @@ BEGIN TRY BEGIN TRAN;
     PRINT N'   → KHÔNG bị chặn!'; ROLLBACK;
 END TRY BEGIN CATCH IF @@TRANCOUNT > 0 ROLLBACK; EXEC #InKetQua 547; END CATCH;
 GO
-PRINT N'=== Rời nhau (Người 2): nhân viên ND001 đăng ký làm khách hàng → mong đợi lỗi 52401';
+PRINT N'=== Rời nhau: nhân viên ND001 đăng ký làm khách hàng → mong đợi lỗi 52401';
 BEGIN TRY BEGIN TRAN;
     INSERT dbo.KHACH_HANG (MaKhachHang) VALUES ('ND001');
     PRINT N'   → KHÔNG bị chặn!'; ROLLBACK;
 END TRY BEGIN CATCH IF @@TRANCOUNT > 0 ROLLBACK; EXEC #InKetQua 52401; END CATCH;
 GO
-PRINT N'=== Toàn phần (Người 2): xóa hết ghế của phòng CN05-P03 → mong đợi lỗi 52501';
+PRINT N'=== Toàn phần: xóa hết ghế của phòng CN05-P03 → mong đợi lỗi 52501';
 BEGIN TRY BEGIN TRAN;
     DELETE FROM dbo.GHE WHERE MaChiNhanh = 'CN05' AND MaPhong = 'P03';
     PRINT N'   → KHÔNG bị chặn!'; ROLLBACK;
 END TRY BEGIN CATCH IF @@TRANCOUNT > 0 ROLLBACK; EXEC #InKetQua 52501; END CATCH;
 GO
 
-PRINT N''; PRINT N'######## Phần 2. Câu 2.1 - sp_SuatChieu_Them / _Sua / _Xoa (Người 2) ########';
+PRINT N''; PRINT N'######## Phần 2. Câu 2.1 - sp_SuatChieu_Them / _Sua / _Xoa ########';
 GO
 PRINT N'=== Thêm SC0099: PH001 ở CN01-P02, cùng ngày với SC0018 (10:00), lúc 19:00';
 BEGIN TRY BEGIN TRAN;
@@ -228,7 +228,7 @@ BEGIN TRY BEGIN TRAN;
 END TRY BEGIN CATCH IF @@TRANCOUNT > 0 ROLLBACK; EXEC #InKetQua 52011; END CATCH;
 GO
 
-PRINT N''; PRINT N'######## Phần 3. Câu 2.2.1 - trigger RB4 không chồng giờ (Người 2) ########';
+PRINT N''; PRINT N'######## Phần 3. Câu 2.2.1 - trigger RB4 không chồng giờ ########';
 GO
 SELECT MaSuatChieu, MaPhim, BatDau, KetThuc FROM dbo.v_SuatChieuThoiGian WHERE MaSuatChieu IN ('SC0012', 'SC0013');
 GO
@@ -251,7 +251,7 @@ BEGIN TRY BEGIN TRAN;
 END TRY BEGIN CATCH IF @@TRANCOUNT > 0 ROLLBACK; EXEC #InKetQua 52201; END CATCH;
 GO
 
-PRINT N''; PRINT N'######## Phần 4. Câu 2.2.2 - trigger tính TongTien (Người 1) ########';
+PRINT N''; PRINT N'######## Phần 4. Câu 2.2.2 - trigger tính TongTien ########';
 GO
 PRINT N'=== TongTien của đơn DM001 (ND014, suất SC0012) sau từng thao tác';
 BEGIN TRY BEGIN TRAN;
@@ -277,7 +277,7 @@ BEGIN TRY BEGIN TRAN;
 END TRY BEGIN CATCH IF @@TRANCOUNT > 0 ROLLBACK; EXEC #InKetQua NULL; END CATCH;
 GO
 
-PRINT N''; PRINT N'######## Phần 5. Câu 2.3 - sp_TraCuuSuatChieu, sp_ThongKeDoanhThuPhim (Người 3) ########';
+PRINT N''; PRINT N'######## Phần 5. Câu 2.3 - sp_TraCuuSuatChieu, sp_ThongKeDoanhThuPhim ########';
 GO
 PRINT N'=== 2.3a: suất của CN01 từ 01/01 tới 20/11/2026 (SC0001, SC0004, SC0008; đã bán 4, 5, 7)';
 EXEC dbo.sp_TraCuuSuatChieu @MaChiNhanh = 'CN01', @TuNgay = '2026-01-01', @DenNgay = '2026-11-20';
@@ -293,7 +293,7 @@ PRINT N'=== 2.3b: cùng khoảng ngày, ngưỡng 6 vé (HAVING loại PH002, PH
 EXEC dbo.sp_ThongKeDoanhThuPhim @TuNgay = '2026-01-01', @DenNgay = '2026-11-20', @MaChiNhanh = NULL, @SoVeToiThieu = 6;
 GO
 
-PRINT N''; PRINT N'######## Phần 6. Câu 2.4 - fn_HangThanhVien, fn_GoiYGheLienTiep (Người 4) ########';
+PRINT N''; PRINT N'######## Phần 6. Câu 2.4 - fn_HangThanhVien, fn_GoiYGheLienTiep ########';
 GO
 PRINT N'=== 2.4: hạng thành viên năm 2026 (ND011 VVIP, ND012 VIP, còn lại THUONG) và tham số sai';
 SELECT MaKhachHang, dbo.fn_HangThanhVien(MaKhachHang, 2026) AS Hang2026 FROM dbo.KHACH_HANG ORDER BY MaKhachHang;

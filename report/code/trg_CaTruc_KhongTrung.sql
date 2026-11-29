@@ -1,4 +1,4 @@
--- 03_triggers/trg_CaTruc_KhongTrung.sql
+-- trg_CaTruc_KhongTrung: RB13 khi sửa giờ ca trực, câu 1.1 → 53301
 USE CGV_Nhom4;
 GO
 SET ANSI_NULLS ON;

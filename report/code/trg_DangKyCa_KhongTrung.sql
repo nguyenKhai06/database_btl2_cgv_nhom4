@@ -1,4 +1,4 @@
--- 03_triggers/trg_DangKyCa_KhongTrung.sql
+-- trg_DangKyCa_KhongTrung: RB13 khi đăng ký ca, câu 1.1 → 53301
 USE CGV_Nhom4;
 GO
 SET ANSI_NULLS ON;

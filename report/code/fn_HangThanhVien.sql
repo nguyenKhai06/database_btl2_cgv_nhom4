@@ -1,3 +1,4 @@
+-- Câu 2.4: fn_HangThanhVien(@MaKhachHang, @Nam) -> THUONG | VIP | VVIP
 CREATE OR ALTER FUNCTION dbo.fn_HangThanhVien(@MaKhachHang VARCHAR(10), @Nam SMALLINT)
 RETURNS NVARCHAR(50)
 AS
@@ -44,3 +45,4 @@ BEGIN
         RETURN N'VIP';
     RETURN N'THUONG';
 END;
+GO
