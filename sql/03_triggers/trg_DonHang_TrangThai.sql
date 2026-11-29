@@ -14,7 +14,7 @@ BEGIN
 
     IF NOT EXISTS (SELECT 1 FROM inserted) RETURN;
 
-    IF EXISTS (SELECT 1 FROM deleted) AND NOT UPDATE(TrangThai) AND NOT UPDATE(ThoiGianDat) RETURN;
+    IF EXISTS (SELECT 1 FROM deleted) AND NOT UPDATE(TrangThai) AND NOT UPDATE(ThoiGianDat) AND NOT UPDATE(MaKhuyenMai) RETURN;
 
     DECLARE @T         INT          = dbo.fn_ThoiHanGiuCho();
     DECLARE @BayGio    DATETIME2(0) = SYSDATETIME();
@@ -118,6 +118,20 @@ BEGIN
     BEGIN
         SET @msg = CONCAT(N'Đơn hàng: không được sửa thời điểm đặt (', @ma, N', đặt lúc ',
                           CONVERT(VARCHAR(16), @tg, 120), N', muốn đổi thành ', CONVERT(VARCHAR(16), @tgMoi, 120), N')');
+        ROLLBACK;
+        THROW 51007, @msg, 1;
+    END
+
+    SET @ma = NULL;
+    SELECT TOP (1) @ma = i.MaDonHang, @tu = d.TrangThai
+    FROM inserted AS i
+    JOIN deleted  AS d ON d.MaDonHang = i.MaDonHang
+    WHERE d.TrangThai <> 'CHO_THANH_TOAN'
+      AND ISNULL(i.MaKhuyenMai, '') <> ISNULL(d.MaKhuyenMai, '');
+
+    IF @ma IS NOT NULL
+    BEGIN
+        SET @msg = CONCAT(N'Đơn hàng: chỉ được đổi khuyến mãi của đơn đang CHO_THANH_TOAN (', @ma, N' đang là ', @tu, N')');
         ROLLBACK;
         THROW 51007, @msg, 1;
     END

@@ -13,6 +13,7 @@ GO
 
 :r 03_triggers/trg_DonHang_TrangThai.sql
 :r 03_triggers/trg_Ve_RangBuoc.sql
+:r 03_triggers/trg_Ve_KhongXoaVeDaBan.sql
 :r 03_triggers/trg_SuatChieu_HopLe.sql
 :r 03_triggers/trg_BoPhim_NgayKhoiChieu.sql
 :r 03_triggers/trg_DinhDangPhim_Xoa.sql
@@ -25,6 +26,7 @@ GO
 :r 03_triggers/trg_SuatChieu_KhongChongLap.sql
 :r 03_triggers/trg_BoPhim_ThoiLuong.sql
 :r 03_triggers/trg_CoMuaCombo_TonKho.sql
+:r 03_triggers/trg_CoMuaCombo_KhongXoa.sql
 :r 03_triggers/trg_DonHang_TruKhoCombo.sql
 :r 03_triggers/trg_DonHang_KhuyenMaiConHan.sql
 :r 03_triggers/trg_KhuyenMai_ThoiHan.sql
