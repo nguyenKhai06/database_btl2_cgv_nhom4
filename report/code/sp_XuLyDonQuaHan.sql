@@ -1,4 +1,5 @@
--- Hỗ trợ RB8: chuyển mọi đơn CHO_THANH_TOAN đã quá T phút sang HET_HAN.
+-- RB8: chuyển đơn chờ quá T phút sang HET_HAN
+-- Gọi từ thủ tục khác: DECLARE @kq TABLE (SoDonHetHan INT); INSERT INTO @kq EXEC dbo.sp_XuLyDonQuaHan;
 CREATE OR ALTER PROCEDURE dbo.sp_XuLyDonQuaHan
 AS
 BEGIN

@@ -1,4 +1,4 @@
--- tests/RB7b_khuyenmai_test.sql  (Người 3)
+-- tests/RB7b_khuyenmai_test.sql
 -- Kiểm trg_DonHang_KhuyenMaiConHan và trg_KhuyenMai_ThoiHan (RB7(b), mã 53101).
 -- Chạy sau run_all.sql. Mỗi dòng in ra phải bắt đầu bằng PASS. Không để lại dữ liệu.
 USE CGV_Nhom4;

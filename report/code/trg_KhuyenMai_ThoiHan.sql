@@ -1,4 +1,4 @@
--- 03_triggers/trg_KhuyenMai_ThoiHan.sql
+-- trg_KhuyenMai_ThoiHan: RB7(b) khi đổi thời hạn khuyến mãi, câu 1.1 → 53101
 USE CGV_Nhom4;
 GO
 SET ANSI_NULLS ON;

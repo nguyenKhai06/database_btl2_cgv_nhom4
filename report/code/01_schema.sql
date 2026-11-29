@@ -1,6 +1,7 @@
--- 01_schema.sql
+-- 01_schema.sql: câu 1.1, 25 bảng và các ràng buộc khai báo (PK, FK, UNIQUE, CHECK, DEFAULT)
 USE CGV_Nhom4;
 GO
+-- Bắt buộc ON cho chỉ mục lọc UX_ (thiếu sẽ báo lỗi 1934)
 SET ANSI_NULLS ON;
 SET QUOTED_IDENTIFIER ON;
 GO
@@ -215,6 +216,7 @@ CREATE TABLE dbo.SUAT_CHIEU (
     MaChiNhanh     VARCHAR(10) NOT NULL,
     MaPhong        VARCHAR(5)  NOT NULL,
     CONSTRAINT PK_SuatChieu            PRIMARY KEY (MaSuatChieu),
+    -- RB2: đích của khóa ngoại ghép từ VE
     CONSTRAINT UQ_SuatChieu_Phong      UNIQUE (MaSuatChieu, MaChiNhanh, MaPhong),
     CONSTRAINT UQ_SuatChieu_KhungGio   UNIQUE (MaChiNhanh, MaPhong, NgayChieu, KhungGioChieu),
     CONSTRAINT FK_SuatChieu_BoPhim     FOREIGN KEY (MaPhim) REFERENCES dbo.BO_PHIM (MaPhim),
@@ -274,9 +276,10 @@ CREATE TABLE dbo.DON_HANG (
     PhuongThucThanhToan  VARCHAR(8)   NULL,
     MaKhachHang          VARCHAR(10)  NOT NULL,
     MaKhuyenMai          VARCHAR(10)  NULL,
-    TongTien             INT          NOT NULL CONSTRAINT DF_DonHang_TongTien    DEFAULT 0,
+    TongTien             INT          NOT NULL CONSTRAINT DF_DonHang_TongTien    DEFAULT 0,  -- câu 2.2.2
     CONSTRAINT PK_DonHang               PRIMARY KEY (MaDonHang),
     CONSTRAINT FK_DonHang_KhachHang     FOREIGN KEY (MaKhachHang) REFERENCES dbo.KHACH_HANG (MaKhachHang),
+    -- RB7(a)
     CONSTRAINT FK_DonHang_NhanKhuyenMai FOREIGN KEY (MaKhachHang, MaKhuyenMai)
                                         REFERENCES dbo.NHAN_KHUYEN_MAI (MaKhachHang, MaKhuyenMai),
     CONSTRAINT CK_DonHang_TrangThai     CHECK (TrangThai IN ('CHO_THANH_TOAN', 'DA_THANH_TOAN', 'HET_HAN')),
@@ -325,17 +328,20 @@ CREATE TABLE dbo.VE (
     MaDonHang     VARCHAR(10)  NOT NULL,
     MaBangGia     VARCHAR(10)  NOT NULL,
     CONSTRAINT PK_Ve             PRIMARY KEY (MaVe),
+    -- RB2: hai khóa ngoại ghép dùng chung MaChiNhanh, MaPhong
     CONSTRAINT FK_Ve_SuatChieu   FOREIGN KEY (MaSuatChieu, MaChiNhanh, MaPhong)
                                  REFERENCES dbo.SUAT_CHIEU (MaSuatChieu, MaChiNhanh, MaPhong),
     CONSTRAINT FK_Ve_Ghe         FOREIGN KEY (MaChiNhanh, MaPhong, SoGhe)
                                  REFERENCES dbo.GHE (MaChiNhanh, MaPhong, SoGhe),
     CONSTRAINT FK_Ve_DonHang     FOREIGN KEY (MaDonHang) REFERENCES dbo.DON_HANG (MaDonHang),
     CONSTRAINT FK_Ve_BangGia     FOREIGN KEY (MaBangGia) REFERENCES dbo.BANG_GIA (MaBangGia),
+    -- RB2
     CONSTRAINT UQ_Ve_GheSuat     UNIQUE (MaSuatChieu, MaChiNhanh, MaPhong, SoGhe),
     CONSTRAINT CK_Ve_GiaVe       CHECK (GiaVe >= 0)
 );
 GO
 
+-- Khóa ngoại vòng CHI_NHANH -> NHAN_VIEN: chỉ thêm được sau khi đã tạo NHAN_VIEN
 ALTER TABLE dbo.CHI_NHANH
     ADD CONSTRAINT FK_ChiNhanh_NhanVien FOREIGN KEY (MaNVQuanLy) REFERENCES dbo.NHAN_VIEN (MaNhanVien);
 GO
@@ -345,6 +351,7 @@ CREATE UNIQUE NONCLUSTERED INDEX UX_ChiNhanh_QuanLy
     WHERE MaNVQuanLy IS NOT NULL;
 GO
 
+-- RB7(c)
 CREATE UNIQUE NONCLUSTERED INDEX UX_DonHang_KhuyenMai
     ON dbo.DON_HANG (MaKhachHang, MaKhuyenMai)
     WHERE MaKhuyenMai IS NOT NULL AND TrangThai <> 'HET_HAN';

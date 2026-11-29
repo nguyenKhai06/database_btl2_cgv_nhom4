@@ -1,5 +1,5 @@
--- tests/test_fn_GoiYGheLienTiep.sql: kiểm hàm câu 2.4 fn_GoiYGheLienTiep (Người 4).
--- Chạy sau run_all.sql (cần lược đồ 25 bảng, trigger của Người 1, 02_helpers, 07_functions).
+-- tests/test_fn_GoiYGheLienTiep.sql: kiểm hàm câu 2.4 fn_GoiYGheLienTiep.
+-- Chạy sau run_all.sql (cần lược đồ 25 bảng, các trigger, 02_helpers, 07_functions).
 --   sqlcmd -S localhost -E -C -f 65001 -b -i tests\test_fn_GoiYGheLienTiep.sql
 -- Mỗi dòng in ra phải bắt đầu bằng PASS. Có ca FAIL thì script THROW sau khi rollback, nên
 -- sqlcmd -b trả mã lỗi. Dữ liệu thử nằm trong BEGIN TRAN … ROLLBACK, chạy xong không để lại gì.

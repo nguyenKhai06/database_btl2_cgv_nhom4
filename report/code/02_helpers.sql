@@ -1,7 +1,8 @@
--- 02_helpers.sql
+-- 02_helpers.sql: hàm và view dùng chung cho câu 1.1, 2.1, 2.2, 2.3, 2.4
 USE CGV_Nhom4;
 GO
 
+-- RB8: thời hạn giữ chỗ T (phút)
 CREATE OR ALTER FUNCTION dbo.fn_ThoiHanGiuCho()
 RETURNS INT
 AS
@@ -10,6 +11,7 @@ BEGIN
 END;
 GO
 
+-- RB5: loại ngày của suất chiếu để tra bảng giá
 CREATE OR ALTER FUNCTION dbo.fn_LoaiNgay(@Ngay DATE)
 RETURNS VARCHAR(11)
 AS
@@ -20,6 +22,7 @@ BEGIN
 END;
 GO
 
+-- RB4, RB9: giờ bắt đầu và kết thúc của suất chiếu
 CREATE OR ALTER VIEW dbo.v_SuatChieuThoiGian
 AS
 SELECT sc.MaSuatChieu,
@@ -38,6 +41,7 @@ CROSS APPLY (
 ) AS t;
 GO
 
+-- Câu 2.2.2 (RB10): công thức TongTien của đơn
 CREATE OR ALTER VIEW dbo.v_TongTienDon
 AS
 SELECT dh.MaDonHang,

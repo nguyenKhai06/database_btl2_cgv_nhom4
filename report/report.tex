@@ -10,6 +10,7 @@
 \usepackage{enumitem}
 \setlistdepth{6}
 \usepackage{caption,float}
+\captionsetup{hypcap=false}
 \usepackage[export]{adjustbox}
 \usepackage{listings}
 
@@ -93,6 +94,8 @@
 
 % Cho phép xuống dòng sau dấu _ trong tên bảng, cột, trigger dài (ô bảng hẹp)
 \AtBeginDocument{\let\oldunderscore\_\renewcommand{\_}{\oldunderscore\allowbreak}}
+% Cho phép giãn khoảng trắng thêm một chút thay vì để dòng tràn lề
+\setlength{\emergencystretch}{3em}
 
 % Chỗ còn cần bổ sung nội dung: in chữ đỏ để dễ tìm, xóa khi đã có nội dung
 \newcommand{\canbosung}[1]{\par\noindent\textcolor{red}{\textbf{[Cần bổ sung]} #1}\par}

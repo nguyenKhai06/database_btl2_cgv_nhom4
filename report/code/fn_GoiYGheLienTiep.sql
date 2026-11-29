@@ -1,3 +1,4 @@
+-- Câu 2.4: fn_GoiYGheLienTiep(@MaSuatChieu, @SoGhe) -> dãy ghế trống liền nhau
 CREATE OR ALTER FUNCTION dbo.fn_GoiYGheLienTiep(@MaSuatChieu VARCHAR(10), @SoGhe INT)
 RETURNS NVARCHAR(50)
 AS
@@ -82,3 +83,4 @@ BEGIN
 
     RETURN @KetQua;
 END;
+GO

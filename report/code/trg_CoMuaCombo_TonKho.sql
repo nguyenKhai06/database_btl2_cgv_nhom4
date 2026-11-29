@@ -1,4 +1,4 @@
--- 03_triggers/trg_CoMuaCombo_TonKho.sql
+-- trg_CoMuaCombo_TonKho: RB6 (combo bán tại chi nhánh, đủ tồn kho), câu 1.1 → 53001, 53002, 53003
 USE CGV_Nhom4;
 GO
 SET ANSI_NULLS ON;

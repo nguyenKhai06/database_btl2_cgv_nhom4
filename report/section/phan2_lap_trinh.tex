@@ -6,12 +6,12 @@ Ba thủ tục \texttt{sp\_SuatChieu\_Them}, \texttt{sp\_SuatChieu\_Sua}, \textt
 
 \subsubsection{Tham số}
 
-Thủ tục thêm và sửa có cùng 8 tham số, theo đúng thứ tự cột của bảng; thủ tục xóa chỉ nhận mã suất chiếu.
+Thủ tục thêm và sửa có cùng 8 tham số, theo thứ tự: mã suất, phim, phòng chiếu (chi nhánh, phòng), rồi thời gian và cách chiếu; thủ tục xóa chỉ nhận mã suất chiếu.
 
 \begin{center}
 \renewcommand{\arraystretch}{1.25}
 {\small
-\begin{tabularx}{\textwidth}{|L{3.4cm}|L{2.2cm}|Y|}
+\begin{tabularx}{\textwidth}{|L{3.4cm}|L{2.5cm}|Y|}
 \hline
 \textbf{Tham số} & \textbf{Kiểu} & \textbf{Ý nghĩa} \\
 \hline
@@ -44,7 +44,7 @@ Các kiểm tra được thực hiện theo thứ tự trong bảng; gặp lỗi
 
 {\small
 \renewcommand{\arraystretch}{1.25}
-\begin{longtable}{|L{1.25cm}|L{5.3cm}|L{1.6cm}|L{6.3cm}|}
+\begin{longtable}{|L{1.25cm}|L{5.3cm}|L{1.6cm}|L{6.0cm}|}
 \hline
 \textbf{Mã lỗi} & \textbf{Kiểm tra} & \textbf{Thủ tục} & \textbf{Ví dụ thông báo} \\
 \hline
@@ -79,7 +79,7 @@ Các kiểm tra được thực hiện theo thứ tự trong bảng; gặp lỗi
 \captionof{table}{Mã lỗi của các thủ tục câu 2.1}
 }
 
-Thông báo lỗi 52001 chứa đúng tên tham số bị thiếu, nhờ đó ứng dụng tô đỏ đúng ô nhập tương ứng. Các mã 52005--52011 được ứng dụng hiển thị kèm ô nhập liên quan (ngày, định dạng, giờ chiếu).
+Thông báo lỗi 52001 chứa đúng tên tham số bị thiếu, nhờ đó ứng dụng tô đỏ đúng ô nhập tương ứng. Các mã 52002--52007 cũng được hiển thị cạnh ô nhập liên quan (mã suất, phim, phòng, ngày, định dạng, giờ chiếu); các mã 52008--52011 không gắn với ô nhập cụ thể nên được hiển thị chung trên form hoặc trong hộp xác nhận xóa (Mục \ref{sec:n4-crud}).
 
 \textbf{Thủ tục thêm} kiểm tra lần lượt 52001 $\rightarrow$ 52002 $\rightarrow$ 52003 $\rightarrow$ 52004 $\rightarrow$ 52005 $\rightarrow$ 52006 $\rightarrow$ 52007 rồi mới \texttt{INSERT}.
 
@@ -97,7 +97,7 @@ Thông báo lỗi 52001 chứa đúng tên tham số bị thiếu, nhờ đó �
 
 \begin{itemize}
     \item \textbf{Kiểm tra trước, ghi sau.} Mọi kiểm tra nằm trước khối \texttt{BEGIN TRY}; chỉ câu lệnh ghi nằm trong \texttt{BEGIN TRY \ldots{} BEGIN TRAN \ldots{} COMMIT}. Khối \texttt{CATCH} hủy giao dịch rồi \texttt{THROW} lại nguyên lỗi, nên lỗi do trigger báo (ví dụ 52201, 52101) hay lỗi khóa ngoại 547 vẫn đi thẳng lên ứng dụng. \texttt{SET XACT\_ABORT ON} bảo đảm giao dịch bị hủy khi có lỗi giữa chừng.
-    \item \textbf{Thời điểm của suất mới.} Hợp đồng chung của nhóm quy định thời điểm bắt đầu, kết thúc của suất chiếu lấy từ view \texttt{v\_SuatChieuThoiGian}. Với suất \emph{chưa} ghi vào bảng (khi thêm, hoặc giờ mới khi sửa), view chưa có dòng của suất đó, nên thủ tục tính bằng đúng công thức của view: ngày chiếu cộng số giây của khung giờ, cộng thời lượng phim. Các suất có sẵn để so sánh vẫn lấy từ view. Nhờ dùng kiểu \texttt{DATETIME2}, suất qua nửa đêm được so đúng.
+    \item \textbf{Thời điểm của suất mới.} Thời điểm bắt đầu, kết thúc của suất chiếu được thống nhất lấy từ view \texttt{v\_SuatChieuThoiGian} (Mục \ref{sec:helpers}). Với suất \emph{chưa} ghi vào bảng (khi thêm, hoặc giờ mới khi sửa), view chưa có dòng của suất đó, nên thủ tục tính bằng đúng công thức của view: ngày chiếu cộng số giây của khung giờ, cộng thời lượng phim. Các suất có sẵn để so sánh vẫn lấy từ view. Nhờ dùng kiểu \texttt{DATETIME2}, suất qua nửa đêm được so đúng.
     \item \textbf{Trùng giờ bắt đầu.} Hai suất cùng phòng, cùng ngày, cùng giờ bắt đầu bị ràng buộc \texttt{UQ\_SuatChieu\_KhungGio} chặn với lỗi 2627. Thủ tục bắt trường hợp này ở bước 52007, nên người dùng nhận thông báo dễ hiểu thay vì lỗi trùng khóa.
     \item \textbf{Vé được tính.} Số vé của suất gồm vé của đơn đã thanh toán và vé của đơn đang giữ chỗ chưa quá T phút. Vé của đơn đã quá hạn bị \texttt{sp\_XuLyDonQuaHan} xóa trước khi đếm, nên không khóa suất. Bảng kết quả của \texttt{sp\_XuLyDonQuaHan} được hứng vào một bảng biến (\texttt{INSERT INTO @kq EXEC}) để không lọt ra ứng dụng: nếu lọt ra, thư viện pyodbc chỉ đọc bảng đầu tiên và có thể bỏ sót lỗi 52010, 52011 phía sau.
     \item \textbf{Quan hệ với trigger.} Thủ tục kiểm tra RB3 (52005, 52006) và RB4 (52007) để báo lỗi rõ ràng cho người dùng. Các trigger RB3 (Mục \ref{sec:rb3}) và RB4 (câu 2.2.1) vẫn cần, vì chúng chặn cả câu \texttt{INSERT}, \texttt{UPDATE} ghi thẳng vào bảng không qua thủ tục, và trường hợp hai người thêm suất cùng lúc cùng vượt qua bước kiểm tra của thủ tục.
@@ -211,8 +211,8 @@ trg\_BoPhim\_ThoiLuong & BO\_PHIM: AFTER UPDATE (\texttt{ThoiLuong}) & Các su�
 \subsubsection{Thiết kế các trigger}
 
 \begin{itemize}
-    \item \textbf{AFTER kèm ROLLBACK.} SQL Server không có trigger BEFORE như trong bài giảng. Trigger AFTER chạy khi dữ liệu mới đã nằm trong bảng; gặp vi phạm thì \texttt{ROLLBACK} để hủy câu lệnh rồi \texttt{THROW 52201} kèm thông báo.
-    \item \textbf{Xét cả tập dòng.} Trigger chạy một lần cho cả câu lệnh, nên \texttt{trg\_SuatChieu\_KhongChongLap} kết \emph{mọi} dòng của \texttt{inserted} với view, và so mỗi dòng với mọi suất khác cùng phòng (điều kiện \texttt{MaSuatChieu} khác nhau). Lúc trigger AFTER chạy, bảng đã chứa các dòng mới, nên một câu \texttt{INSERT} hai suất chồng lên nhau cũng bị bắt.
+    \item \textbf{AFTER kèm ROLLBACK.} SQL Server không có trigger BEFORE. Trigger AFTER chạy khi dữ liệu mới đã nằm trong bảng; gặp vi phạm thì \texttt{ROLLBACK} để hủy câu lệnh rồi \texttt{THROW 52201} kèm thông báo.
+    \item \textbf{Câu lệnh nhiều dòng.} Trigger chạy một lần cho cả câu lệnh, nên \texttt{trg\_SuatChieu\_KhongChongLap} kiểm từng dòng trong \texttt{inserted} với mọi suất khác cùng phòng (điều kiện \texttt{MaSuatChieu} khác nhau); chỉ cần một dòng chồng giờ là hủy cả câu lệnh. Lúc trigger AFTER chạy, bảng đã chứa các dòng mới, nên một câu \texttt{INSERT} hai suất chồng lên nhau cũng bị bắt.
     \item \textbf{Thoát sớm.} Với câu \texttt{UPDATE}, trigger trên SUAT\_CHIEU thoát ngay nếu không cột nào trong \texttt{NgayChieu}, \texttt{KhungGioChieu}, \texttt{MaPhim}, \texttt{MaChiNhanh}, \texttt{MaPhong} bị sửa (kiểm tra bằng hàm \texttt{UPDATE(cột)}). Trigger trên BO\_PHIM chỉ chạy khi \texttt{ThoiLuong} đổi, và chỉ xét những phim có thời lượng mới lớn hơn thời lượng cũ (kết \texttt{inserted} với \texttt{deleted}), vì giảm thời lượng không thể gây chồng giờ.
     \item \textbf{Thông báo nêu đủ thông tin.} Thông báo nêu hai mã suất, khoảng thời gian của từng suất và chi nhánh, phòng, ví dụ: \texttt{Suất chiếu: TSC4 (05/12/2026 20:00–21:30) chồng giờ với suất TSC1 (05/12/2026 19:30–21:30) tại TCN1-TP1}.
     \item \textbf{Thứ tự với trigger RB3.} Trên SUAT\_CHIEU còn trigger \texttt{trg\_SuatChieu\_HopLe} (RB3, Mục \ref{sec:rb3}), được đặt chạy trước bằng \texttt{sp\_settriggerorder}. Một suất vừa sai định dạng phòng vừa chồng giờ luôn báo lỗi RB3 trước, nên kết quả không phụ thuộc thứ tự SQL Server tự chọn.
@@ -330,7 +330,7 @@ WHERE  dh.TrangThai = 'CHO_THANH_TOAN'
     \item \textbf{trg\_Combo\_TongTien:} \texttt{inserted} chỉ chứa combo, nên phải đi qua bảng trung gian: combo đổi giá $\rightarrow$ CO\_MUA\_COMBO $\rightarrow$ đơn có mua combo đó.
 \end{itemize}
 
-\textbf{Trigger kích hoạt trigger.} Các trigger trên ghi vào \texttt{DON\_HANG.TongTien}, việc đó kích hoạt các trigger \texttt{UPDATE} khác của DON\_HANG, gồm \texttt{trg\_DonHang\_TrangThai} và \texttt{trg\_DonHang\_TongTien}. Các trigger này đều thoát ngay ở dòng đầu khi cột chúng quan tâm không bị đụng (kiểm tra bằng hàm \texttt{UPDATE(cột)}), nên không xảy ra vòng lặp. Điều kiện \texttt{dh.TongTien <> t.TongTien} còn bỏ qua những đơn có số tiền không đổi, giảm số lần kích hoạt dây chuyền.
+\textbf{Trigger kích hoạt trigger.} Các trigger trên ghi vào \texttt{DON\_HANG.TongTien}, việc đó kích hoạt các trigger \texttt{UPDATE} khác của DON\_HANG, gồm \texttt{trg\_DonHang\_TrangThai}, \texttt{trg\_DonHang\_TongTien}, \texttt{trg\_DonHang\_KhuyenMaiConHan} và \texttt{trg\_DonHang\_TruKhoCombo}. Các trigger này đều thoát ngay ở dòng đầu khi cột chúng quan tâm không bị đụng (kiểm tra bằng hàm \texttt{UPDATE(cột)}), nên không xảy ra vòng lặp. Điều kiện \texttt{dh.TongTien <> t.TongTien} còn bỏ qua những đơn có số tiền không đổi, giảm số lần kích hoạt dây chuyền.
 
 \subsubsection{Mã nguồn}
 
@@ -420,7 +420,7 @@ Hai thủ tục chỉ chứa câu truy vấn; các tham số chỉ xuất hiện
 
 \textbf{Câu truy vấn.} Kết bốn bảng SUAT\_CHIEU, BO\_PHIM (tên phim), CHI\_NHANH (tên rạp), PHONG\_CHIEU (loại phòng) với view \texttt{v\_SuatChieuThoiGian} để lấy giờ kết thúc, đúng quy ước thời điểm bắt đầu và kết thúc suất chỉ lấy từ view này (Mục \ref{sec:helpers}). Mỗi điều kiện lọc tùy chọn có dạng \texttt{(@MaPhim IS NULL OR sc.MaPhim = @MaPhim)}: tham số rỗng thì vế trái đúng và điều kiện không lọc gì. Kết quả sắp theo ngày chiếu, giờ chiếu, rồi tên rạp và phòng.
 
-Cột \texttt{SoVeDaBan} đếm số vé thuộc đơn \emph{đã thanh toán} của từng suất, tính trong một bảng dẫn xuất gom nhóm theo \texttt{MaSuatChieu} rồi \texttt{LEFT JOIN} vào danh sách suất; suất chưa bán vé nào vẫn hiện với giá trị 0. Vé đang giữ chỗ của đơn chờ thanh toán không được tính là đã bán, đúng định nghĩa trạng thái ghế ở RB8. Nhờ cột này, người quản lý thấy ngay suất nào đã có vé (chỉ được sửa thông tin lồng tiếng, không được xóa, Mục \ref{sec:suaxoa}).
+Cột \texttt{SoVeDaBan} đếm số vé thuộc đơn \emph{đã thanh toán} của từng suất, tính trong một bảng dẫn xuất gom nhóm theo \texttt{MaSuatChieu} rồi \texttt{LEFT JOIN} vào danh sách suất; suất chưa bán vé nào vẫn hiện với giá trị 0. Vé đang giữ chỗ của đơn chờ thanh toán không được tính là đã bán, đúng định nghĩa trạng thái ghế ở RB8. Nhờ cột này, người quản lý thấy ngay suất nào đã bán vé (chỉ được sửa thông tin lồng tiếng, không được xóa, Mục \ref{sec:suaxoa}). Vé đang giữ chỗ còn hạn cũng khóa suất nhưng không được tính vào cột này, nên form sửa của ứng dụng hiển thị thêm số vé đang giữ (Mục \ref{sec:n4-crud}).
 
 \subsubsection{(b) \texttt{sp\_ThongKeDoanhThuPhim}: doanh thu vé theo phim}
 
@@ -471,17 +471,17 @@ EXEC dbo.sp_TraCuuSuatChieu @MaChiNhanh = 'CN01',
 \begin{center}
 \renewcommand{\arraystretch}{1.2}
 {\footnotesize\setlength{\tabcolsep}{4pt}
-\begin{tabular}{|l|l|c|c|c|c|c|c|c|}
+\begin{tabularx}{\textwidth}{|l|Y|c|c|c|c|c|c|c|}
 \hline
 \textbf{Suất} & \textbf{Phim} & \textbf{Chi nhánh} & \textbf{Phòng} & \textbf{Ngày} & \textbf{Giờ} & \textbf{Kết thúc} & \textbf{Định dạng} & \textbf{Đã bán} \\
 \hline
 SC0001 & Mai & CN01 & P01 & 10/01/2026 & 19:00 & 21:11 & 2D & 4 \\
 \hline
-SC0004 & Lật Mặt 7 & CN01 & P02 & 18/04/2026 & 19:00 & 21:18 & 2D & 5 \\
+SC0004 & Lật Mặt 7: Một Điều Ước & CN01 & P02 & 18/04/2026 & 19:00 & 21:18 & 2D & 5 \\
 \hline
 SC0008 & Oppenheimer & CN01 & P01 & 22/08/2026 & 20:00 & 23:00 & 2D & 7 \\
 \hline
-\end{tabular}
+\end{tabularx}
 }
 \captionof{table}{sp\_TraCuuSuatChieu lọc theo chi nhánh CN01}
 \end{center}
@@ -520,7 +520,7 @@ EXEC dbo.sp_ThongKeDoanhThuPhim @TuNgay = '2026-01-01', @DenNgay = '2026-11-20',
 \begin{center}
 \renewcommand{\arraystretch}{1.2}
 {\small
-\begin{tabular}{|l|l|r|r|r|c|}
+\begin{tabularx}{\textwidth}{|l|Y|r|r|r|c|}
 \hline
 \textbf{Mã phim} & \textbf{Tên phim} & \textbf{Số suất} & \textbf{Số vé} & \textbf{Doanh thu (đồng)} & \textbf{Ngưỡng 6} \\
 \hline
@@ -538,7 +538,7 @@ PH004 & Những Mảnh Ghép Cảm Xúc 2 & 1 & 2 & 290.000 & -- \\
 \hline
 PH006 & Đào, Phở và Piano & 1 & 2 & 150.000 & -- \\
 \hline
-\end{tabular}
+\end{tabularx}
 }
 \captionof{table}{sp\_ThongKeDoanhThuPhim từ 01/01/2026 tới 20/11/2026}
 \end{center}
@@ -554,7 +554,7 @@ Tệp \texttt{tests/test\_cau\_2\_3.sql} tự chèn một chi nhánh, hai phim, 
 \label{sec:n4-functions}
 \begingroup
 \sloppy
-Hai hàm của câu 2.4 được viết trong \texttt{sql/07\_functions.sql}. Cả hai đều có tham số đầu vào, truy vấn dữ liệu để tính toán, sử dụng con trỏ, vòng lặp \texttt{WHILE} và câu lệnh \texttt{IF}. Khi tham số không hợp lệ, hàm trả về thông báo bắt đầu bằng \texttt{Lỗi:} theo quy ước chung của nhóm.
+Hai hàm của câu 2.4 được viết trong \texttt{sql/07\_functions.sql}. Cả hai đều có tham số đầu vào, truy vấn dữ liệu để tính toán, sử dụng con trỏ, vòng lặp \texttt{WHILE} và câu lệnh \texttt{IF}. Khi tham số không hợp lệ, hàm trả về thông báo bắt đầu bằng \texttt{Lỗi:}.
 
 \subsubsection{Hàm xếp hạng thành viên}
 \label{sec:n4-hang}
@@ -600,7 +600,7 @@ SELECT dbo.fn_GoiYGheLienTiep('SC0012', 0) AS LoiSoGhe;
 \end{lstlisting}
 Seed tạo \texttt{SC0012} vào ngày mai so với ngày nạp dữ liệu. Nếu suất đã bắt đầu khi chạy lại ví dụ, hàm gợi ý trả thông báo \texttt{Lỗi: suất chiếu đã bắt đầu}. Dãy ghế cũng thay đổi khi có người đặt thêm vé.
 
-Hai tệp \texttt{test\_fn\_HangThanhVien.sql} và \texttt{test\_fn\_GoiYGheLienTiep.sql} trong \texttt{sql/tests/} được chạy trên CSDL thử riêng. Mỗi tệp tạo dữ liệu trong giao dịch, kiểm tra kết quả rồi \texttt{ROLLBACK}. Kết quả gồm 19 ca xếp hạng và 14 ca gợi ý ghế, đều đạt.
+Hai tệp \texttt{test\_fn\_HangThanhVien.sql} và \texttt{test\_fn\_GoiYGheLienTiep.sql} trong \texttt{sql/tests/} được chạy trên CSDL dựng lại từ \texttt{run\_all.sql}. Mỗi tệp tạo dữ liệu trong giao dịch, kiểm tra kết quả rồi \texttt{ROLLBACK}. Kết quả gồm 19 ca xếp hạng và 14 ca gợi ý ghế, đều đạt.
 
 \begin{center}
 {\small

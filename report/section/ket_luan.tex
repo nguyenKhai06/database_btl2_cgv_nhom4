@@ -1,20 +1,20 @@
 \textbf{Kết quả đạt được.} Nhóm đã hiện thực cơ sở dữ liệu \texttt{CGV\_Nhom4} trên Microsoft SQL Server từ thiết kế của BTL1 (đã điều chỉnh theo chương Các thay đổi so với BTL1), gồm:
 \begin{itemize}
     \item \textbf{25 bảng} với đầy đủ khóa chính, khóa ngoại, UNIQUE, CHECK, DEFAULT và 2 chỉ mục duy nhất có điều kiện lọc; dữ liệu mẫu cho cả 25 bảng, bảng ít nhất có 5 dòng.
-    \item \textbf{25 trigger}: 20 trigger kiểm tra ràng buộc ngữ nghĩa và 5 trigger giữ đúng thuộc tính dẫn xuất \texttt{TongTien}.
+    \item \textbf{27 trigger}: 22 trigger kiểm tra ràng buộc ngữ nghĩa và 5 trigger giữ đúng thuộc tính dẫn xuất \texttt{TongTien}.
     \item \textbf{7 thủ tục}: ba thủ tục thêm, sửa, xóa suất chiếu (câu 2.1), hai thủ tục truy vấn (câu 2.3), thủ tục xử lý đơn quá hạn và thủ tục kiểm tra tham gia toàn phần.
     \item \textbf{4 hàm và 2 view}: hai hàm có con trỏ (câu 2.4), hai hàm và hai view dùng chung để mỗi công thức (thời hạn giữ chỗ, loại ngày, thời gian suất chiếu, tổng tiền) chỉ nằm ở một chỗ.
-    \item \textbf{Ứng dụng web Flask} gọi trực tiếp các thủ tục và hàm trên, hiển thị lỗi của CSDL dưới dạng thông báo tiếng Việt tại đúng ô nhập.
+    \item \textbf{Ứng dụng web Flask} gọi trực tiếp các thủ tục và hàm trên, hiển thị lỗi của CSDL thành thông báo tiếng Việt, đặt cạnh ô nhập liên quan khi có.
 \end{itemize}
-Cả 14 ràng buộc ngữ nghĩa, các ràng buộc rời nhau và toàn phần của BTL1 đều có đối tượng đảm bảo (Bảng đối chiếu ở câu 1.1). Mỗi đối tượng có tệp kiểm thử riêng với các câu hợp lệ và các câu vi phạm, kể cả câu lệnh nhiều dòng; toàn bộ tệp kiểm thử chạy đúng trên cơ sở dữ liệu dựng lại từ \texttt{run\_all.sql}, và kịch bản \texttt{99\_demo.sql} cho kết quả đúng ở mọi trường hợp.
+Cả 14 ràng buộc ngữ nghĩa, các ràng buộc rời nhau và toàn phần của BTL1 đều có đối tượng đảm bảo (Bảng đối chiếu ở câu 1.1). Mỗi ràng buộc (hoặc nhóm đối tượng liên quan) có tệp kiểm thử riêng với các câu hợp lệ và các câu vi phạm, kể cả câu lệnh nhiều dòng; toàn bộ tệp kiểm thử chạy đúng trên cơ sở dữ liệu dựng lại từ \texttt{run\_all.sql}, và kịch bản \texttt{99\_demo.sql} cho kết quả đúng ở mọi trường hợp.
 
 \textbf{Giới hạn còn lại.}
 \begin{itemize}
     \item Danh sách ngày lễ không lưu trong CSDL, nên bảng giá loại ngày lễ được chấp nhận mà không kiểm tra ngày chiếu có thật là ngày lễ (RB5).
+    \item Đối tượng khách hàng (người lớn, học sinh sinh viên, trẻ em) không lưu trong CSDL, nên không kiểm tra được bảng giá theo đối tượng của vé có đúng với khách hay không (RB5).
     \item SQL Server không có ràng buộc trì hoãn: ràng buộc toàn phần chỉ được chặn ở chiều xóa cho phòng chiếu và ghế; các trường hợp còn lại được phát hiện bằng \texttt{sp\_KiemTraToanPhan} sau khi nạp dữ liệu. Hệ quả là phòng chiếu và chi nhánh không xóa được.
     \item Đổi người quản lý chi nhánh được thực hiện nhờ trigger \texttt{trg\_ChiNhanh\_QuanLy} tự sắp lại cấp trên trong chi nhánh, tức trigger sửa dữ liệu ở bảng khác ngoài bảng của câu lệnh.
-    \item Đơn quá hạn chỉ được chuyển sang ``hết hạn'' khi ứng dụng hoặc thủ tục khác gọi \texttt{sp\_XuLyDonQuaHan}; bản SQL Server Express không có SQL Server Agent để chạy định kỳ.
-    \item Xóa vé đã thanh toán làm một đánh giá phim mất căn cứ (RB11 chiều ngược lại) không được chặn, dựa trên giả định hệ thống không hỗ trợ hủy vé.
+    \item Đơn quá hạn chỉ được chuyển sang ``hết hạn'' khi ứng dụng hoặc thủ tục khác gọi \texttt{sp\_XuLyDonQuaHan}; nhóm không dùng SQL Server Agent để chạy định kỳ, để CSDL chạy được cả trên bản Express (không có Agent).
 \end{itemize}
 
 \textbf{Hướng phát triển.} Lưu danh sách ngày lễ thành bảng để kiểm tra đầy đủ RB5; thêm trạng thái ``ngừng hoạt động'' cho phòng chiếu và chi nhánh thay cho việc xóa; chạy \texttt{sp\_XuLyDonQuaHan} định kỳ bằng SQL Server Agent ở bản có hỗ trợ; tạo tài khoản riêng cho ứng dụng chỉ có quyền gọi thủ tục và hàm (\texttt{GRANT EXECUTE}), không ghi trực tiếp vào bảng; kiểm thử các thao tác đồng thời (hai người cùng đặt một ghế, cùng thêm suất) với các mức cô lập giao dịch khác nhau.

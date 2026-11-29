@@ -1,10 +1,11 @@
--- 04_tongtien.sql
+-- 04_tongtien.sql: câu 2.2.2, trigger tính thuộc tính dẫn xuất DON_HANG.TongTien (RB10)
 USE CGV_Nhom4;
 GO
 SET ANSI_NULLS ON;
 SET QUOTED_IDENTIFIER ON;
 GO
 
+-- Câu 2.2.2: INSERT / UPDATE / DELETE trên VE
 CREATE OR ALTER TRIGGER dbo.trg_Ve_TongTien
 ON dbo.VE
 AFTER INSERT, UPDATE, DELETE
@@ -28,6 +29,7 @@ BEGIN
 END;
 GO
 
+-- Câu 2.2.2: INSERT / UPDATE / DELETE trên CO_MUA_COMBO
 CREATE OR ALTER TRIGGER dbo.trg_CoMuaCombo_TongTien
 ON dbo.CO_MUA_COMBO
 AFTER INSERT, UPDATE, DELETE
@@ -51,6 +53,7 @@ BEGIN
 END;
 GO
 
+-- Câu 2.2.2: UPDATE MaKhuyenMai trên DON_HANG; chốt tiền khi đơn chuyển sang DA_THANH_TOAN
 CREATE OR ALTER TRIGGER dbo.trg_DonHang_TongTien
 ON dbo.DON_HANG
 AFTER INSERT, UPDATE
@@ -76,6 +79,7 @@ BEGIN
 END;
 GO
 
+-- Câu 2.2.2: UPDATE LoaiVoucher, GiaTriUuDai trên KHUYEN_MAI
 CREATE OR ALTER TRIGGER dbo.trg_KhuyenMai_TongTien
 ON dbo.KHUYEN_MAI
 AFTER UPDATE
@@ -94,6 +98,7 @@ BEGIN
 END;
 GO
 
+-- Câu 2.2.2: UPDATE Gia trên COMBO
 CREATE OR ALTER TRIGGER dbo.trg_Combo_TongTien
 ON dbo.COMBO
 AFTER UPDATE
