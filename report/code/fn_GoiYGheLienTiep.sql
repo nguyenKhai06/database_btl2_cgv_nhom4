@@ -8,29 +8,27 @@ BEGIN
             @MaChiNhanh VARCHAR(10),
             @MaPhong    VARCHAR(5);
 
-    -- 1. Kiểm tham số
     SELECT @BatDau     = t.BatDau,
            @MaChiNhanh = t.MaChiNhanh,
            @MaPhong    = t.MaPhong
     FROM dbo.v_SuatChieuThoiGian AS t
     WHERE t.MaSuatChieu = @MaSuatChieu;
 
-    IF @BatDau IS NULL                                  -- gồm cả trường hợp @MaSuatChieu rỗng
+    IF @BatDau IS NULL
         RETURN N'Lỗi: suất chiếu không tồn tại';
     IF @BatDau <= @BayGio
         RETURN N'Lỗi: suất chiếu đã bắt đầu';
     IF @SoGhe IS NULL OR @SoGhe < 1 OR @SoGhe > 10
         RETURN N'Lỗi: số ghế phải từ 1 đến 10';
 
-    -- 2. Con trỏ duyệt ghế của phòng, kèm cờ ghế bận theo RB8d
     DECLARE @Ghe       VARCHAR(4),
             @Ban       BIT,
             @Hang      CHAR(1),
             @So        INT,
             @HangTruoc CHAR(1)      = NULL,
             @SoTruoc   INT          = NULL,
-            @DemLienTiep INT        = 0,          -- số ghế trống liên tiếp của dãy đang xét
-            @GheDauDay VARCHAR(4)   = NULL,       -- ghế đầu của dãy đang xét
+            @DemLienTiep INT        = 0,
+            @GheDauDay VARCHAR(4)   = NULL,
             @KetQua    NVARCHAR(50) = NULL;
 
     DECLARE cur_Ghe CURSOR LOCAL FAST_FORWARD FOR
@@ -52,7 +50,6 @@ BEGIN
           AND g.MaPhong    = @MaPhong
         ORDER BY g.SoGhe;
 
-    -- 3. Vòng lặp đếm ghế trống liên tiếp
     OPEN cur_Ghe;
     FETCH NEXT FROM cur_Ghe INTO @Ghe, @Ban;
     WHILE @@FETCH_STATUS = 0
@@ -61,19 +58,19 @@ BEGIN
         SET @So   = CAST(SUBSTRING(@Ghe, 2, 2) AS INT);
 
         IF @Ban = 1
-            SET @DemLienTiep = 0;                                   -- ghế bận: dãy bị ngắt
+            SET @DemLienTiep = 0;
         ELSE IF @DemLienTiep > 0 AND @Hang = @HangTruoc AND @So = @SoTruoc + 1
-            SET @DemLienTiep += 1;                                  -- nối tiếp dãy đang đếm
+            SET @DemLienTiep += 1;
         ELSE
-        BEGIN                                                       -- mở dãy mới: sau ghế bận,
-            SET @DemLienTiep = 1;                                   -- sang hàng mới hoặc số ghế nhảy
+        BEGIN
+            SET @DemLienTiep = 1;
             SET @GheDauDay   = @Ghe;
         END
 
         IF @DemLienTiep = @SoGhe
         BEGIN
             SET @KetQua = CONCAT(@GheDauDay, '-', @Ghe);
-            BREAK;                                                  -- thoát vòng lặp, vẫn đóng con trỏ bên dưới
+            BREAK;
         END
 
         SET @HangTruoc = @Hang;
@@ -83,5 +80,5 @@ BEGIN
     CLOSE cur_Ghe;
     DEALLOCATE cur_Ghe;
 
-    RETURN @KetQua;                                                 -- NULL nếu không có dãy nào
+    RETURN @KetQua;
 END;

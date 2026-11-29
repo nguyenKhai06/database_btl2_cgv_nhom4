@@ -1,13 +1,4 @@
 -- 03_triggers/trg_CaTruc_KhongTrung.sql
--- Câu 1.1: RB13 phía bảng CA_TRUC - sửa ngày hoặc giờ của một ca không được làm nhân viên đã đăng ký
--- ca đó bị trùng với ca khác của chính họ.
--- Quy ước: Hợp đồng chung mục 4d (trigger #25), 5 (mã 53301), 6b.
---
--- Cùng điều kiện giao nhau như trg_DangKyCa_KhongTrung. Bảng CA_TRUC lúc trigger chạy đã mang giờ mới
--- của mọi ca bị sửa trong câu lệnh, nên sửa nhiều ca một lúc cũng được kiểm đúng.
---
--- DML kích hoạt: UPDATE CA_TRUC (NgayTruc, GioBatDau, GioKetThuc). INSERT CA_TRUC không cần kiểm vì ca mới
--- chưa có ai đăng ký.
 USE CGV_Nhom4;
 GO
 SET ANSI_NULLS ON;
@@ -28,10 +19,10 @@ BEGIN
     SELECT TOP (1) @nv = k1.MaNhanVien, @ngay = a.NgayTruc,
                    @ca1 = a.MaCaTruc, @bd1 = a.GioBatDau, @kt1 = a.GioKetThuc,
                    @ca2 = b.MaCaTruc, @bd2 = b.GioBatDau, @kt2 = b.GioKetThuc
-    FROM inserted AS a                                                     -- ca vừa sửa (giờ mới)
-    JOIN dbo.DANG_KY_CA AS k1 ON k1.MaCaTruc = a.MaCaTruc                  -- người đã đăng ký ca đó
+    FROM inserted AS a
+    JOIN dbo.DANG_KY_CA AS k1 ON k1.MaCaTruc = a.MaCaTruc
     JOIN dbo.DANG_KY_CA AS k2 ON k2.MaNhanVien = k1.MaNhanVien AND k2.MaCaTruc <> a.MaCaTruc
-    JOIN dbo.CA_TRUC    AS b  ON b.MaCaTruc = k2.MaCaTruc                  -- ca khác của người đó
+    JOIN dbo.CA_TRUC    AS b  ON b.MaCaTruc = k2.MaCaTruc
     WHERE b.NgayTruc = a.NgayTruc
       AND a.GioBatDau < b.GioKetThuc
       AND b.GioBatDau < a.GioKetThuc

@@ -1,15 +1,4 @@
 -- 06_procs.sql: hai thủ tục câu 2.3
--- Hai thủ tục chỉ chứa truy vấn. Tham số chỉ dùng trong WHERE / HAVING.
--- Kiểm tra @TuNgay <= @DenNgay do ứng dụng làm trước khi gọi (Hợp đồng mục 4a).
-
--- Câu 2.3 (a): tra cứu suất chiếu cho màn hình 3.2.
---   Bảng: SUAT_CHIEU (bảng của câu 2.1), BO_PHIM, CHI_NHANH, PHONG_CHIEU,
---         v_SuatChieuThoiGian (giờ kết thúc), VE + DON_HANG (đếm vé đã bán).
---   Tham số @MaPhim, @MaChiNhanh, @DinhDang mặc định NULL = không lọc theo tiêu chí đó.
---   SoVeDaBan: chỉ đếm vé thuộc đơn DA_THANH_TOAN ("đã bán" theo RB8d);
---   vé đang giữ chỗ của đơn CHO_THANH_TOAN không tính.
---   GioKetThuc lấy từ v_SuatChieuThoiGian (Hợp đồng mục 1c); suất qua nửa đêm
---   thì GioKetThuc nhỏ hơn KhungGioChieu, ví dụ 23:00 → 01:05.
 CREATE OR ALTER PROCEDURE dbo.sp_TraCuuSuatChieu
     @MaPhim     VARCHAR(10) = NULL,
     @MaChiNhanh VARCHAR(10) = NULL,
@@ -56,14 +45,6 @@ BEGIN
 END;
 GO
 
--- Câu 2.3 (b): doanh thu vé theo phim cho màn hình 3.3.
---   Bảng: VE, DON_HANG, SUAT_CHIEU (bảng của câu 2.1), BO_PHIM.
---   Chỉ tính vé của đơn DA_THANH_TOAN, suất có ngày chiếu trong [@TuNgay, @DenNgay],
---   lọc chi nhánh nếu @MaChiNhanh khác NULL.
---   DoanhThuVe = tổng GiaVe (giá niêm yết của từng vé), cộng ở kiểu BIGINT để tổng lớn không tràn INT. Không dùng DON_HANG.TongTien
---   vì TongTien gồm cả combo và khuyến mãi tính trên cả đơn, không chia được theo phim.
---   SoSuat = số suất của phim có ít nhất một vé đã bán trong khoảng ngày.
---   HAVING: chỉ giữ phim bán được từ @SoVeToiThieu vé trở lên (NULL coi như 0).
 CREATE OR ALTER PROCEDURE dbo.sp_ThongKeDoanhThuPhim
     @TuNgay       DATE,
     @DenNgay      DATE,
