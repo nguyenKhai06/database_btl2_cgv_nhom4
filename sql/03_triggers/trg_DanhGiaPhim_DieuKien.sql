@@ -1,16 +1,4 @@
--- 03_triggers/trg_DanhGiaPhim_DieuKien.sql  (Người 3)
--- Câu 1.1: RB11 - khách chỉ được đánh giá phim đã mua vé, và chỉ từ ngày chiếu của suất đã mua.
--- Quy ước: Hợp đồng chung mục 4d (trigger #23), 5 (mã 53201), 6b.
---
--- "Đã mua vé": có vé thuộc một đơn DA_THANH_TOAN của chính khách đó, vé thuộc một suất của phim đó.
--- Điều kiện ngày: NgayDanhGia ≥ ngày chiếu của ÍT NHẤT MỘT suất đã mua (khách xem nhiều suất thì
--- chỉ cần đã qua suất sớm nhất).
--- Hai lỗi cùng mã 53201 nhưng thông báo khác nhau để người dùng biết vì sao.
---
--- Các DML có thể vi phạm: INSERT DANH_GIA_PHIM; UPDATE DANH_GIA_PHIM (MaKhachHang, MaPhim, NgayDanhGia).
--- Sửa SoSao, NoiDungNhanXet không ảnh hưởng nên trigger bỏ qua.
--- Giới hạn đã biết: chiều ngược lại (xóa vé đã thanh toán làm một đánh giá cũ mất căn cứ) không chặn ở
--- đây; vé của đơn đã thanh toán là dữ liệu đã chốt, hệ thống không hỗ trợ hủy vé (giả định BTL1).
+-- trg_DanhGiaPhim_DieuKien: RB11, câu 1.1 → 53201
 USE CGV_Nhom4;
 GO
 SET ANSI_NULLS ON;
@@ -29,7 +17,6 @@ BEGIN
 
     DECLARE @kh VARCHAR(10), @ph VARCHAR(10), @ngay DATE, @chieu DATE, @msg NVARCHAR(400);
 
-    -- Ngày chiếu sớm nhất trong các suất khách đã mua vé (đơn đã thanh toán), theo từng đánh giá
     DECLARE @DaMua TABLE (MaKhachHang VARCHAR(10), MaPhim VARCHAR(10), NgayChieuSomNhat DATE,
                           PRIMARY KEY (MaKhachHang, MaPhim));
     INSERT @DaMua (MaKhachHang, MaPhim, NgayChieuSomNhat)
@@ -40,7 +27,6 @@ BEGIN
     JOIN dbo.SUAT_CHIEU AS sc ON sc.MaSuatChieu = v.MaSuatChieu AND sc.MaPhim = i.MaPhim
     GROUP BY i.MaKhachHang, i.MaPhim;
 
-    /* (1) Chưa mua vé phim này */
     SELECT TOP (1) @kh = i.MaKhachHang, @ph = i.MaPhim
     FROM inserted AS i
     WHERE NOT EXISTS (SELECT 1 FROM @DaMua AS m WHERE m.MaKhachHang = i.MaKhachHang AND m.MaPhim = i.MaPhim);
@@ -53,7 +39,6 @@ BEGIN
         THROW 53201, @msg, 1;
     END
 
-    /* (2) Đánh giá trước ngày chiếu */
     SELECT TOP (1) @kh = i.MaKhachHang, @ph = i.MaPhim, @ngay = i.NgayDanhGia, @chieu = m.NgayChieuSomNhat
     FROM inserted AS i
     JOIN @DaMua AS m ON m.MaKhachHang = i.MaKhachHang AND m.MaPhim = i.MaPhim

@@ -1,39 +1,13 @@
--- 08_seed.sql  (Người 3)
--- Câu 1.2: dữ liệu mẫu cho 25 bảng, theo mục 7 của Hợp đồng chung.
---
--- Nạp SAU khi mọi trigger đã bật (run_all.sql), nên nạp trơn được cũng là bằng chứng dữ liệu thỏa ràng buộc.
--- Thứ tự nạp đúng 11 bước của Hợp đồng mục 7; mỗi bước một khối, có PRINT để biết lỗi nằm ở bước nào.
---
--- Ngày tháng:
---   * Suất đã chiếu và đơn đã thanh toán trong quá khứ dùng NGÀY CỐ ĐỊNH trải trong năm 2026
---     (để thống kê doanh thu và fn_HangThanhVien(…, 2026) có số liệu).
---   * Suất sắp chiếu tính theo NGÀY CHẠY SEED (@D = hôm nay, suất từ @D+1 đến @D+7), để lúc demo
---     luôn có suất tương lai cho màn hình tra cứu, sơ đồ ghế và hàm gợi ý ghế.
---   * Đơn "hết hạn" và đơn "thanh toán hôm nay" đặt theo giờ chạy seed.
---   Vì vậy: chạy lại run_all.sql vào ngày demo (hoặc trước đó vài ngày) là dữ liệu luôn đúng thời điểm.
---
--- Kịch bản dựng sẵn cho demo (chi tiết ở 99_demo.sql):
---   * ND011 đủ hạng VVIP năm 2026 (8 đơn, trên 4.000.000 đ); ND012 hạng VIP (4 đơn, trên 1.000.000 đ);
---     ND013–ND016 hạng thường.
---   * SC0012 và SC0013 cùng phòng CN01-P01, cách nhau 19 phút → demo RB4 (dời SC0013 sớm hơn là chồng giờ).
---     SC0013 chiếu qua nửa đêm.
---   * Combo CB04 ở CN05 chỉ còn 2 phần → demo RB6 (mua 3 phần bị chặn).
---   * KM003 (hè 2026) đã hết hạn; ND015 vẫn đang giữ → demo RB7(b). KM004 còn hạn, ND014 đang giữ.
---   * KM001 của ND016 từng gắn vào đơn DH0019 đã HET_HAN → khuyến mãi được trả lại, dùng tiếp được.
---   * Hai ca CA01, CA02 giao giờ cùng ngày, không nhân viên nào đăng ký cả hai → demo RB13.
---   * PH008 khởi chiếu 18/12/2026 (sắp chiếu) → demo RB3 (xếp suất trước ngày khởi chiếu bị chặn).
---   * Suất SC0012 đã bán A03, A04, B01–B03 → hàng A còn A01–A02 và A05–A06, hàng B còn B04–B06
---     → demo fn_GoiYGheLienTiep('SC0012', 3) = B04-B06.
+-- 08_seed.sql: câu 1.2, dữ liệu mẫu cho 25 bảng
 USE CGV_Nhom4;
 GO
--- Bảng DON_HANG, CHI_NHANH có chỉ mục UNIQUE lọc: INSERT/UPDATE bắt buộc hai SET này ON
+-- Bắt buộc ON cho chỉ mục lọc UX_ (thiếu sẽ báo lỗi 1934)
 SET ANSI_NULLS ON;
 SET QUOTED_IDENTIFIER ON;
 SET NOCOUNT ON;
 GO
 
--- Chỉ nạp vào CSDL trống. Đã có dữ liệu thì bỏ qua toàn bộ file (SET NOEXEC ON: các khối sau chỉ biên dịch,
--- không chạy). Muốn nạp lại thì chạy lại run_all.sql để dựng CSDL từ đầu.
+-- CSDL đã có dữ liệu thì bỏ qua cả file; muốn nạp lại thì chạy run_all.sql
 IF EXISTS (SELECT 1 FROM dbo.CHI_NHANH)
 BEGIN
     PRINT N'08_seed.sql: CSDL đã có dữ liệu, bỏ qua. Chạy lại run_all.sql nếu muốn nạp lại.';
@@ -41,10 +15,6 @@ BEGIN
 END
 GO
 
-/* =====================================================================
-   Bước 1. CHI_NHANH (chưa có người quản lý), SDT_CHI_NHANH
-   Tên rạp và địa chỉ theo các cụm rạp CGV tại TP.HCM.
-   ===================================================================== */
 PRINT N'08_seed: bước 1 - chi nhánh';
 INSERT dbo.CHI_NHANH (MaChiNhanh, TenRap, DiaChi)
 VALUES ('CN01', N'CGV Vincom Center Đồng Khởi', N'Tầng 3, Vincom Center, 72 Lê Thánh Tôn, Phường Bến Nghé, Quận 1, TP.HCM'),
@@ -61,12 +31,6 @@ VALUES ('0283822001', 'CN01'), ('0283822002', 'CN01'),
        ('0283855006', 'CN05');
 GO
 
-/* =====================================================================
-   Bước 2. NGUOI_DUNG → NHAN_VIEN quản lý (ND001–ND005, chưa có cấp trên)
-           → gán người quản lý cho CHI_NHANH → NHAN_VIEN còn lại (cấp trên là quản lý chi nhánh mình)
-           → KHACH_HANG (ND011–ND016) → THE_THANH_VIEN (ND016 không có thẻ)
-   MatKhau lưu chuỗi băm SHA-256 (mật khẩu mẫu chung: Cgv@2026).
-   ===================================================================== */
 PRINT N'08_seed: bước 2 - người dùng, nhân viên, khách hàng';
 DECLARE @MK VARCHAR(255) = CONVERT(VARCHAR(255), HASHBYTES('SHA2_256', 'Cgv@2026'), 2);
 
@@ -89,7 +53,6 @@ VALUES
     ('ND015', @MK, N'Châu Gia Bảo',       NULL, NULL, NULL, NULL, '0912000015', 'bao.cg@gmail.com',    NULL),
     ('ND016', @MK, N'Tạ Minh Khôi',       11, 11, 2003, 'KHAC', '0912000016', 'khoi.tm@gmail.com',     N'Quận Gò Vấp, TP.HCM');
 
--- Năm người quản lý chi nhánh: làm tại chi nhánh mình, không có cấp trên
 INSERT dbo.NHAN_VIEN (MaNhanVien, CCCD, Luong, MaQuanLy, MaChiNhanh)
 VALUES ('ND001', '079085001234', 25000000, NULL, 'CN01'),
        ('ND002', '079188002345', 24000000, NULL, 'CN02'),
@@ -107,7 +70,6 @@ JOIN (VALUES ('CN01', 'ND001', CAST('2021-03-01' AS DATE)),
              ('CN05', 'ND005', CAST('2020-11-20' AS DATE))) AS x (CN, NV, Ngay)
   ON x.CN = cn.MaChiNhanh;
 
--- Nhân viên thường: cấp trên là quản lý của chính chi nhánh mình
 INSERT dbo.NHAN_VIEN (MaNhanVien, CCCD, Luong, MaQuanLy, MaChiNhanh)
 VALUES ('ND006', '079099006789',  9500000, 'ND001', 'CN01'),
        ('ND007', '079300007890',  9000000, 'ND002', 'CN02'),
@@ -126,11 +88,6 @@ VALUES ('TV001', 1250, '2024-05-12', 'ND011'),
        ('TV005',   45, '2026-08-05', 'ND015');
 GO
 
-/* =====================================================================
-   Bước 3. CA_TRUC, DANG_KY_CA
-   CA01 (08:00–14:00) và CA02 (13:00–19:00) cùng ngày 30/11 giao giờ: không ai đăng ký cả hai (RB13).
-   Các ca kề nhau (một ca hết lúc 14:00, ca sau bắt đầu 14:00) không tính là giao.
-   ===================================================================== */
 PRINT N'08_seed: bước 3 - ca trực';
 INSERT dbo.CA_TRUC (MaCaTruc, NgayTruc, GioBatDau, GioKetThuc)
 VALUES ('CA01', '2026-11-30', '08:00', '14:00'),
@@ -153,11 +110,6 @@ VALUES ('CA01', 'ND001'), ('CA04', 'ND001'),
        ('CA06', 'ND010');
 GO
 
-/* =====================================================================
-   Bước 4. PHONG_CHIEU, GHE
-   Mỗi chi nhánh 3 phòng: P01, P02 là 2D, P03 là 3D; riêng CN03-P01 là IMAX.
-   Mỗi phòng 18 ghế A01–C06: hàng A, B thường; hàng C VIP; riêng C05–C06 của P03 là SWEETBOX.
-   ===================================================================== */
 PRINT N'08_seed: bước 4 - phòng chiếu, ghế';
 INSERT dbo.PHONG_CHIEU (MaChiNhanh, MaPhong, LoaiPhong)
 SELECT cn.MaChiNhanh, p.MaPhong,
@@ -165,7 +117,6 @@ SELECT cn.MaChiNhanh, p.MaPhong,
 FROM dbo.CHI_NHANH AS cn
 CROSS JOIN (VALUES ('P01', '2D'), ('P02', '2D'), ('P03', '3D')) AS p (MaPhong, LoaiPhong);
 
--- 15 phòng × 3 hàng × 6 ghế = 270 ghế
 INSERT dbo.GHE (MaChiNhanh, MaPhong, SoGhe, LoaiGhe)
 SELECT pc.MaChiNhanh, pc.MaPhong, CONCAT(h.Hang, '0', s.So),
        CASE WHEN h.Hang = 'C' AND pc.MaPhong = 'P03' AND s.So IN (5, 6) THEN 'SWEETBOX'
@@ -176,11 +127,6 @@ CROSS JOIN (VALUES ('A'), ('B'), ('C')) AS h (Hang)
 CROSS JOIN (VALUES (1), (2), (3), (4), (5), (6)) AS s (So);
 GO
 
-/* =====================================================================
-   Bước 5. COMBO, DUOC_BAN_TAI
-   Chi nhánh nào cũng bán CB01, CB02; combo nào cũng bán ở ít nhất một chi nhánh.
-   Tồn kho đặt dư để trừ các đơn lịch sử; riêng CB04 ở CN05 chỉ 2 phần (demo RB6).
-   ===================================================================== */
 PRINT N'08_seed: bước 5 - combo';
 INSERT dbo.COMBO (MaCombo, Ten, Gia, Loai)
 VALUES ('CB01', N'Combo Đơn (1 bắp ngọt + 1 nước 32oz)',       89000, 'DON'),
@@ -197,11 +143,6 @@ VALUES ('CN01', 'CB01', 120), ('CN01', 'CB02', 100), ('CN01', 'CB03', 60), ('CN0
        ('CN05', 'CB01',  90), ('CN05', 'CB02',  70), ('CN05', 'CB04',  2);
 GO
 
-/* =====================================================================
-   Bước 6. BO_PHIM và 4 bảng đa trị, SUAT_CHIEU, BANG_GIA
-   Tên phim, đạo diễn, diễn viên theo phim thật; ngày khởi chiếu đặt trong năm 2026 cho khớp
-   các suất chiếu mẫu. PH008 là phim sắp chiếu (thời lượng ước tính).
-   ===================================================================== */
 PRINT N'08_seed: bước 6 - phim, suất chiếu, bảng giá';
 INSERT dbo.BO_PHIM (MaPhim, TenPhim, ThoiLuong, NgayKhoiChieu, NgonNgu, MoTaNgan, Rated)
 VALUES
@@ -256,8 +197,6 @@ VALUES ('PH001', '2D'), ('PH002', '2D'),
        ('PH007', '2D'), ('PH007', 'IMAX'),
        ('PH008', '2D'), ('PH008', '3D'), ('PH008', 'IMAX');
 
--- Suất chiếu: định dạng chiếu luôn thuộc phim và trùng loại phòng (RB3).
--- SC0001–SC0011: đã chiếu (ngày cố định trong 2026). SC0012–SC0020: sắp chiếu (tính từ hôm nay).
 DECLARE @D DATE = CAST(SYSDATETIME() AS DATE);
 INSERT dbo.SUAT_CHIEU (MaSuatChieu, NgayChieu, KhungGioChieu, DinhDangChieu, LongTieng, MaPhim, MaChiNhanh, MaPhong)
 VALUES ('SC0001', '2026-01-10', '19:00', '2D',   'N', 'PH001', 'CN01', 'P01'),
@@ -271,8 +210,8 @@ VALUES ('SC0001', '2026-01-10', '19:00', '2D',   'N', 'PH001', 'CN01', 'P01'),
        ('SC0009', '2026-09-12', '19:00', '2D',   'Y', 'PH003', 'CN02', 'P02'),
        ('SC0010', '2026-10-17', '18:00', '3D',   'N', 'PH005', 'CN04', 'P03'),
        ('SC0011', '2026-11-14', '19:00', '2D',   'N', 'PH007', 'CN05', 'P02'),
-       ('SC0012', DATEADD(DAY, 1, @D), '19:00', '2D',   'N', 'PH001', 'CN01', 'P01'),   -- 19:00–21:11
-       ('SC0013', DATEADD(DAY, 1, @D), '21:30', '2D',   'N', 'PH007', 'CN01', 'P01'),   -- 21:30–00:30 hôm sau
+       ('SC0012', DATEADD(DAY, 1, @D), '19:00', '2D',   'N', 'PH001', 'CN01', 'P01'),
+       ('SC0013', DATEADD(DAY, 1, @D), '21:30', '2D',   'N', 'PH007', 'CN01', 'P01'),
        ('SC0014', DATEADD(DAY, 1, @D), '19:00', 'IMAX', 'N', 'PH005', 'CN03', 'P01'),
        ('SC0015', DATEADD(DAY, 2, @D), '18:00', '3D',   'Y', 'PH004', 'CN02', 'P03'),
        ('SC0016', DATEADD(DAY, 2, @D), '20:00', '2D',   'N', 'PH003', 'CN04', 'P01'),
@@ -281,8 +220,6 @@ VALUES ('SC0001', '2026-01-10', '19:00', '2D',   'N', 'PH001', 'CN01', 'P01'),
        ('SC0019', DATEADD(DAY, 5, @D), '20:00', '2D',   'N', 'PH002', 'CN02', 'P01'),
        ('SC0020', DATEADD(DAY, 7, @D), '19:00', 'IMAX', 'N', 'PH003', 'CN03', 'P01');
 
--- Bảng giá: 3 định dạng × 3 loại ghế × 3 loại ngày × 3 đối tượng = 81 dòng, mã BG001–BG081.
--- Giá = gốc theo định dạng + phụ thu ghế + phụ thu ngày − giảm theo đối tượng.
 INSERT dbo.BANG_GIA (MaBangGia, GiaNiemYet, LoaiGhe, LoaiNgay, DoiTuongKhachHang, DinhDangChieu)
 SELECT CONCAT('BG', RIGHT(CONCAT('00', ROW_NUMBER() OVER (ORDER BY dd.Thu, g.Thu, n.Thu, k.Thu)), 3)),
        dd.Goc + g.Them + n.Them - k.Giam,
@@ -293,9 +230,6 @@ CROSS JOIN (VALUES (1, 'NGAY_THUONG', 0), (2, 'CUOI_TUAN', 10000), (3, 'NGAY_LE'
 CROSS JOIN (VALUES (1, 'NGUOI_LON', 0), (2, 'HSSV', 15000), (3, 'TRE_EM', 25000))           AS k  (Thu, DoiTuong, Giam);
 GO
 
-/* =====================================================================
-   Bước 7. KHUYEN_MAI (4 voucher, 2 thẻ quà), NHAN_KHUYEN_MAI
-   ===================================================================== */
 PRINT N'08_seed: bước 7 - khuyến mãi';
 INSERT dbo.KHUYEN_MAI (MaKhuyenMai, Ten, MoTa, NgayBatDau, NgayKetThuc, LoaiVoucher, GiaTriUuDai, ThongTinQua)
 VALUES ('KM001', N'Chào thành viên mới', N'Giảm 10% tổng đơn.',                           '2026-01-01', '2026-12-31', 'PHAN_TRAM',    10,    NULL),
@@ -314,13 +248,7 @@ VALUES ('ND011', 'KM003'), ('ND011', 'KM005'),
        ('ND016', 'KM001');
 GO
 
-/* =====================================================================
-   Bước 8. Đơn đã thanh toán trong quá khứ (cờ NAP_LICH_SU), 18 đơn DH0001–DH0018
-   Đúng vòng đời: tạo đơn CHO_THANH_TOAN (giờ đặt trước giờ chiếu) → thêm vé → thêm combo
-   → chuyển DA_THANH_TOAN. Cờ chỉ bỏ qua kiểm "thanh toán trong T phút" (Hợp đồng mục 7).
-   Giá vé lấy từ BANG_GIA theo loại ghế, định dạng, loại ngày của suất và đối tượng, nên luôn khớp RB5.
-   TongTien do trigger câu 2.2.2 tự tính rồi chốt khi thanh toán.
-   ===================================================================== */
+-- Cờ NAP_LICH_SU: cho thanh toán đơn trong quá khứ (bỏ kiểm T phút của RB8), tắt ngay sau bước này
 PRINT N'08_seed: bước 8 - đơn đã thanh toán trong quá khứ';
 INSERT dbo.DON_HANG (MaDonHang, ThoiGianDat, MaKhachHang, MaKhuyenMai)
 VALUES ('DH0001', '2026-01-09 20:15:00', 'ND011', NULL),
@@ -404,7 +332,6 @@ JOIN dbo.SUAT_CHIEU AS sc ON sc.MaSuatChieu = x.MaSuatChieu
 JOIN dbo.GHE        AS g  ON g.MaChiNhanh = sc.MaChiNhanh AND g.MaPhong = sc.MaPhong AND g.SoGhe = x.SoGhe
 JOIN dbo.BANG_GIA   AS bg ON bg.LoaiGhe = g.LoaiGhe AND bg.DinhDangChieu = sc.DinhDangChieu
                          AND bg.DoiTuongKhachHang = x.DoiTuong AND bg.LoaiNgay = dbo.fn_LoaiNgay(sc.NgayChieu);
--- Mỗi vé phải khớp đúng một ghế và một dòng bảng giá; thiếu dòng nào là dữ liệu viết sai
 IF (SELECT COUNT(*) FROM dbo.VE WHERE MaDonHang IN ('DH0001', 'DH0002', 'DH0003', 'DH0004', 'DH0005', 'DH0006', 'DH0007', 'DH0008', 'DH0009', 'DH0010', 'DH0011', 'DH0012', 'DH0013', 'DH0014', 'DH0015', 'DH0016', 'DH0017', 'DH0018')) <> 54
     THROW 50000, N'08_seed: số vé của đơn lịch sử khác 54 (sai mã ghế, mã suất hoặc bảng giá)', 1;
 
@@ -448,12 +375,6 @@ JOIN (VALUES ('DH0001', 'THE'),
 EXEC sp_set_session_context @key = N'NAP_LICH_SU', @value = 0;
 GO
 
-/* =====================================================================
-   Bước 9. Đơn hết hạn mẫu DH0019, DH0020: đặt từ 30 phút và 2 giờ trước, chưa thanh toán
-   → sp_XuLyDonQuaHan chuyển sang HET_HAN, trigger xóa vé (ghế trống lại). DH0019 có gắn KM001:
-   sau khi hết hạn, khuyến mãi được trả lại cho ND016 (chỉ mục UX_DonHang_KhuyenMai bỏ qua đơn HET_HAN).
-   Thêm 3 đơn DH0021–DH0023 thanh toán ngay hôm nay cho suất SC0012, SC0014 để sơ đồ ghế có ghế đã bán.
-   ===================================================================== */
 PRINT N'08_seed: bước 9 - đơn hết hạn, đơn thanh toán hôm nay';
 INSERT dbo.DON_HANG (MaDonHang, ThoiGianDat, MaKhachHang, MaKhuyenMai)
 VALUES ('DH0019', DATEADD(MINUTE, -30, SYSDATETIME()), 'ND016', 'KM001'),
@@ -469,7 +390,6 @@ JOIN dbo.SUAT_CHIEU AS sc ON sc.MaSuatChieu = x.MaSuatChieu
 JOIN dbo.GHE        AS g  ON g.MaChiNhanh = sc.MaChiNhanh AND g.MaPhong = sc.MaPhong AND g.SoGhe = x.SoGhe
 JOIN dbo.BANG_GIA   AS bg ON bg.LoaiGhe = g.LoaiGhe AND bg.DinhDangChieu = sc.DinhDangChieu
                          AND bg.DoiTuongKhachHang = x.DoiTuong AND bg.LoaiNgay = dbo.fn_LoaiNgay(sc.NgayChieu);
--- Mỗi vé phải khớp đúng một ghế và một dòng bảng giá; thiếu dòng nào là dữ liệu viết sai
 IF (SELECT COUNT(*) FROM dbo.VE WHERE MaDonHang IN ('DH0019', 'DH0020')) <> 2
     THROW 50000, N'08_seed: số vé của đơn sắp hết hạn khác 2 (sai mã ghế, mã suất hoặc bảng giá)', 1;
 
@@ -495,7 +415,6 @@ JOIN dbo.SUAT_CHIEU AS sc ON sc.MaSuatChieu = x.MaSuatChieu
 JOIN dbo.GHE        AS g  ON g.MaChiNhanh = sc.MaChiNhanh AND g.MaPhong = sc.MaPhong AND g.SoGhe = x.SoGhe
 JOIN dbo.BANG_GIA   AS bg ON bg.LoaiGhe = g.LoaiGhe AND bg.DinhDangChieu = sc.DinhDangChieu
                          AND bg.DoiTuongKhachHang = x.DoiTuong AND bg.LoaiNgay = dbo.fn_LoaiNgay(sc.NgayChieu);
--- Mỗi vé phải khớp đúng một ghế và một dòng bảng giá; thiếu dòng nào là dữ liệu viết sai
 IF (SELECT COUNT(*) FROM dbo.VE WHERE MaDonHang IN ('DH0021', 'DH0022', 'DH0023')) <> 6
     THROW 50000, N'08_seed: số vé của đơn thanh toán hôm nay khác 6 (sai mã ghế, mã suất hoặc bảng giá)', 1;
 
@@ -511,9 +430,6 @@ JOIN (VALUES ('DH0021', 'THE'),
   ON x.MaDonHang = dh.MaDonHang;
 GO
 
-/* =====================================================================
-   Bước 10. DANH_GIA_PHIM: chỉ khách đã có vé đã thanh toán của phim, đánh giá sau ngày chiếu (RB11)
-   ===================================================================== */
 PRINT N'08_seed: bước 10 - đánh giá phim';
 INSERT dbo.DANH_GIA_PHIM (MaKhachHang, MaPhim, SoSao, NgayDanhGia, NoiDungNhanXet)
 VALUES ('ND011', 'PH001', 5, '2026-01-11', N'Diễn xuất của Phương Anh Đào rất ấn tượng, kết phim day dứt.'),
@@ -525,21 +441,16 @@ VALUES ('ND011', 'PH001', 5, '2026-01-11', N'Diễn xuất của Phương Anh Đ
        ('ND015', 'PH007', 4, '2026-08-23', NULL);
 GO
 
-/* =====================================================================
-   Bước 11. Kiểm tra sau khi nạp
-   ===================================================================== */
 PRINT N'08_seed: bước 11 - kiểm tra';
--- Tham gia toàn phần và chuyên biệt hóa: phải trả về 0 dòng
 EXEC dbo.sp_KiemTraToanPhan;
 
--- Số dòng mỗi bảng (đề yêu cầu từ 5 dòng trở lên)
+-- Câu 1.2: mỗi bảng ít nhất 5 dòng
 SELECT t.name AS Bang, SUM(p.rows) AS SoDong
 FROM sys.tables AS t
 JOIN sys.partitions AS p ON p.object_id = t.object_id AND p.index_id IN (0, 1)
 GROUP BY t.name
 ORDER BY SoDong, t.name;
 
--- Chi tiêu năm 2026 theo khách (đối chiếu với fn_HangThanhVien)
 SELECT dh.MaKhachHang, COUNT(*) AS SoDonDaThanhToan, SUM(CONVERT(BIGINT, dh.TongTien)) AS TongChiTieu,
        CASE WHEN SUM(CONVERT(BIGINT, dh.TongTien)) >= 4000000 AND COUNT(*) >= 8 THEN 'VVIP'
             WHEN SUM(CONVERT(BIGINT, dh.TongTien)) >= 1000000 AND COUNT(*) >= 3 THEN 'VIP'
@@ -552,5 +463,5 @@ ORDER BY dh.MaKhachHang;
 
 PRINT N'08_seed.sql: xong';
 GO
-SET NOEXEC OFF;   -- tắt lại nếu đầu file đã bật (CSDL có dữ liệu sẵn)
+SET NOEXEC OFF;
 GO

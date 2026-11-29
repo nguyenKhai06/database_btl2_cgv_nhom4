@@ -1,23 +1,5 @@
--- 99_demo.sql  (Người 3)
--- Câu lệnh demo khi báo cáo: mỗi trigger, thủ tục, hàm có một câu chạy được và một câu bị chặn.
---
--- CÁCH DÙNG
---   1. Ngay trước buổi demo chạy lại run_all.sql (suất sắp chiếu SC0012–SC0020 tính theo ngày nạp seed).
---   2. Mở file này trong SSMS, chạy PHẦN 0 trước (tạo hai thủ tục tạm #ThemVe, #InKetQua cho cửa sổ này).
---   3. Bôi đen một khối, từ dòng PRINT N'=== ...' tới GO, rồi F5. Hoặc chạy cả file.
---   Tab Messages in "→ Chạy được" hoặc "→ Chặn đúng, lỗi <mã>: <thông báo>".
---   Mọi khối đều BEGIN TRAN … ROLLBACK nên chạy lại bao nhiêu lần cũng không đổi dữ liệu mẫu.
---   Đơn tạo khi demo dùng mã DM001…, vé VM001… (không trùng dữ liệu mẫu).
---
--- MỤC LỤC
---   Phần 0. Chuẩn bị
---   Phần 1. Câu 1.1   ràng buộc ngữ nghĩa
---   Phần 2. Câu 2.1   sp_SuatChieu_Them / _Sua / _Xoa
---   Phần 3. Câu 2.2.1 trigger RB4 không chồng giờ
---   Phần 4. Câu 2.2.2 trigger tính TongTien
---   Phần 5. Câu 2.3   sp_TraCuuSuatChieu, sp_ThongKeDoanhThuPhim
---   Phần 6. Câu 2.4   fn_HangThanhVien, fn_GoiYGheLienTiep
--- Khối ghi "(Người 2)" chỉ chặn đúng khi trigger/thủ tục đó của Người 2 đã xong.
+-- 99_demo.sql: demo câu 1.1, 2.1, 2.2.1, 2.2.2, 2.3, 2.4
+-- Chạy lại run_all.sql ngay trước buổi demo (suất sắp chiếu tính theo ngày nạp seed), rồi chạy Phần 0 trước
 USE CGV_Nhom4;
 GO
 SET NOCOUNT ON;
@@ -25,10 +7,8 @@ SET ANSI_NULLS ON;
 SET QUOTED_IDENTIFIER ON;
 GO
 
-/* ===================================================================== */
 PRINT N''; PRINT N'######## Phần 0. Chuẩn bị ########';
 GO
--- #ThemVe: thêm một vé, giá lấy đúng từ BANG_GIA (người lớn). @Gia: ép giá sai để demo RB5.
 IF OBJECT_ID('tempdb..#ThemVe') IS NOT NULL DROP PROCEDURE #ThemVe;
 GO
 CREATE PROCEDURE #ThemVe @MaVe VARCHAR(10), @MaDon VARCHAR(10), @MaSuat VARCHAR(10), @SoGhe VARCHAR(4), @Gia INT = NULL
@@ -41,7 +21,6 @@ JOIN dbo.BANG_GIA   AS bg ON bg.LoaiGhe = g.LoaiGhe AND bg.DinhDangChieu = sc.Di
                          AND bg.DoiTuongKhachHang = 'NGUOI_LON' AND bg.LoaiNgay = dbo.fn_LoaiNgay(sc.NgayChieu)
 WHERE sc.MaSuatChieu = @MaSuat;
 GO
--- #InKetQua: gọi trong CATCH, in lỗi vừa xảy ra và so với mã mong đợi (NULL = lẽ ra phải chạy được)
 IF OBJECT_ID('tempdb..#InKetQua') IS NOT NULL DROP PROCEDURE #InKetQua;
 GO
 CREATE PROCEDURE #InKetQua @MaMongDoi INT
@@ -51,13 +30,10 @@ PRINT CONCAT(N'   → ', CASE WHEN @MaMongDoi IS NULL         THEN N'BỊ CHẶN
                             ELSE N'Chặn nhưng SAI MÃ' END,
              N', lỗi ', ERROR_NUMBER(), N': ', ERROR_MESSAGE());
 GO
--- Dọn đơn chờ đã quá T phút (ứng dụng cũng gọi trước khi mở sơ đồ ghế)
 EXEC dbo.sp_XuLyDonQuaHan;
--- Tham gia toàn phần: phải 0 dòng
 EXEC dbo.sp_KiemTraToanPhan;
 GO
 
-/* ===================================================================== */
 PRINT N''; PRINT N'######## Phần 1. Câu 1.1 - ràng buộc ngữ nghĩa ########';
 GO
 PRINT N'=== Vé (RB1, RB5, RB8, RB9): DM001 của ND014 mua A05, A06 suất SC0012 rồi thanh toán';
@@ -66,7 +42,7 @@ BEGIN TRY BEGIN TRAN;
     EXEC #ThemVe 'VM001', 'DM001', 'SC0012', 'A05';
     EXEC #ThemVe 'VM002', 'DM001', 'SC0012', 'A06';
     UPDATE dbo.DON_HANG SET TrangThai = 'DA_THANH_TOAN', PhuongThucThanhToan = 'MOMO' WHERE MaDonHang = 'DM001';
-    SELECT MaVe, SoGhe, GiaVe, ThoiGianInVe FROM dbo.VE WHERE MaDonHang = 'DM001';   -- giờ in vé đã được gán
+    SELECT MaVe, SoGhe, GiaVe, ThoiGianInVe FROM dbo.VE WHERE MaDonHang = 'DM001';
     PRINT N'   → Chạy được.'; ROLLBACK;
 END TRY BEGIN CATCH IF @@TRANCOUNT > 0 ROLLBACK; EXEC #InKetQua NULL; END CATCH;
 GO
@@ -119,7 +95,7 @@ BEGIN TRY BEGIN TRAN;
     EXEC #ThemVe 'VM001', 'DM001', 'SC0017', 'A01';
     INSERT dbo.CO_MUA_COMBO (MaDonHang, MaCombo, SoLuong) VALUES ('DM001', 'CB04', 2);
     UPDATE dbo.DON_HANG SET TrangThai = 'DA_THANH_TOAN', PhuongThucThanhToan = 'MOMO' WHERE MaDonHang = 'DM001';
-    SELECT SoLuongTonKho FROM dbo.DUOC_BAN_TAI WHERE MaChiNhanh = 'CN05' AND MaCombo = 'CB04';   -- 0
+    SELECT SoLuongTonKho FROM dbo.DUOC_BAN_TAI WHERE MaChiNhanh = 'CN05' AND MaCombo = 'CB04';
     PRINT N'   → Chạy được.'; ROLLBACK;
 END TRY BEGIN CATCH IF @@TRANCOUNT > 0 ROLLBACK; EXEC #InKetQua NULL; END CATCH;
 GO
@@ -204,7 +180,6 @@ BEGIN TRY BEGIN TRAN;
 END TRY BEGIN CATCH IF @@TRANCOUNT > 0 ROLLBACK; EXEC #InKetQua 52501; END CATCH;
 GO
 
-/* ===================================================================== */
 PRINT N''; PRINT N'######## Phần 2. Câu 2.1 - sp_SuatChieu_Them / _Sua / _Xoa (Người 2) ########';
 GO
 PRINT N'=== Thêm SC0099: PH001 ở CN01-P02, cùng ngày với SC0018 (10:00), lúc 19:00';
@@ -253,9 +228,7 @@ BEGIN TRY BEGIN TRAN;
 END TRY BEGIN CATCH IF @@TRANCOUNT > 0 ROLLBACK; EXEC #InKetQua 52011; END CATCH;
 GO
 
-/* ===================================================================== */
 PRINT N''; PRINT N'######## Phần 3. Câu 2.2.1 - trigger RB4 không chồng giờ (Người 2) ########';
--- SC0012 (PH001, 131 phút) 19:00–21:11 và SC0013 (PH007, 180 phút) 21:30–00:30, cùng phòng CN01-P01
 GO
 SELECT MaSuatChieu, MaPhim, BatDau, KetThuc FROM dbo.v_SuatChieuThoiGian WHERE MaSuatChieu IN ('SC0012', 'SC0013');
 GO
@@ -278,9 +251,7 @@ BEGIN TRY BEGIN TRAN;
 END TRY BEGIN CATCH IF @@TRANCOUNT > 0 ROLLBACK; EXEC #InKetQua 52201; END CATCH;
 GO
 
-/* ===================================================================== */
 PRINT N''; PRINT N'######## Phần 4. Câu 2.2.2 - trigger tính TongTien (Người 1) ########';
--- Mỗi bước một thao tác, chụp TongTien vào bảng tạm rồi in ra một bảng.
 GO
 PRINT N'=== TongTien của đơn DM001 (ND014, suất SC0012) sau từng thao tác';
 BEGIN TRY BEGIN TRAN;
@@ -306,7 +277,6 @@ BEGIN TRY BEGIN TRAN;
 END TRY BEGIN CATCH IF @@TRANCOUNT > 0 ROLLBACK; EXEC #InKetQua NULL; END CATCH;
 GO
 
-/* ===================================================================== */
 PRINT N''; PRINT N'######## Phần 5. Câu 2.3 - sp_TraCuuSuatChieu, sp_ThongKeDoanhThuPhim (Người 3) ########';
 GO
 PRINT N'=== 2.3a: suất của CN01 từ 01/01 tới 20/11/2026 (SC0001, SC0004, SC0008; đã bán 4, 5, 7)';
@@ -323,7 +293,6 @@ PRINT N'=== 2.3b: cùng khoảng ngày, ngưỡng 6 vé (HAVING loại PH002, PH
 EXEC dbo.sp_ThongKeDoanhThuPhim @TuNgay = '2026-01-01', @DenNgay = '2026-11-20', @MaChiNhanh = NULL, @SoVeToiThieu = 6;
 GO
 
-/* ===================================================================== */
 PRINT N''; PRINT N'######## Phần 6. Câu 2.4 - fn_HangThanhVien, fn_GoiYGheLienTiep (Người 4) ########';
 GO
 PRINT N'=== 2.4: hạng thành viên năm 2026 (ND011 VVIP, ND012 VIP, còn lại THUONG) và tham số sai';
@@ -331,11 +300,11 @@ SELECT MaKhachHang, dbo.fn_HangThanhVien(MaKhachHang, 2026) AS Hang2026 FROM dbo
 SELECT dbo.fn_HangThanhVien('ND999', 2026) AS KhachKhongTonTai, dbo.fn_HangThanhVien('ND011', 1800) AS NamSai;
 
 PRINT N'=== 2.4: gợi ý ghế liền nhau ở SC0012 (đã bán A03, A04, B01–B03) và tham số sai';
-SELECT dbo.fn_GoiYGheLienTiep('SC0012', 2) AS Goi2,          -- A01-A02
-       dbo.fn_GoiYGheLienTiep('SC0012', 3) AS Goi3,          -- B04-B06
-       dbo.fn_GoiYGheLienTiep('SC0012', 7) AS Goi7,          -- NULL: không hàng nào đủ 7 ghế
-       dbo.fn_GoiYGheLienTiep('SC0001', 2) AS SuatDaChieu,   -- Lỗi: ...
-       dbo.fn_GoiYGheLienTiep('SC0012', 11) AS QuaNhieuGhe;  -- Lỗi: ...
+SELECT dbo.fn_GoiYGheLienTiep('SC0012', 2) AS Goi2,
+       dbo.fn_GoiYGheLienTiep('SC0012', 3) AS Goi3,
+       dbo.fn_GoiYGheLienTiep('SC0012', 7) AS Goi7,
+       dbo.fn_GoiYGheLienTiep('SC0001', 2) AS SuatDaChieu,
+       dbo.fn_GoiYGheLienTiep('SC0012', 11) AS QuaNhieuGhe;
 GO
 
 PRINT N''; PRINT N'99_demo.sql: xong';

@@ -1,15 +1,4 @@
--- 03_triggers/trg_DangKyCa_KhongTrung.sql  (Người 3)
--- Câu 1.1: RB13 - một nhân viên không đăng ký hai ca trực giao nhau về thời gian trong cùng ngày.
--- Quy ước: Hợp đồng chung mục 4d (trigger #24), 5 (mã 53301), 6b.
---
--- Hai ca a, b cùng ngày giao nhau khi a.GioBatDau < b.GioKetThuc VÀ b.GioBatDau < a.GioKetThuc.
--- Ca kề nhau (ca trước hết 14:00, ca sau bắt đầu 14:00) KHÔNG tính là giao.
--- (CHECK GioBatDau < GioKetThuc ở 01_schema bảo đảm ca không qua nửa đêm, nên chỉ cần so trong một ngày.)
--- Bảng DANG_KY_CA lúc trigger chạy đã chứa cả dòng mới, nên một câu INSERT nhiều dòng tự đăng ký
--- hai ca giao nhau cho cùng một người cũng bị bắt.
---
--- Các DML có thể vi phạm: INSERT DANG_KY_CA; UPDATE DANG_KY_CA (MaCaTruc, MaNhanVien);
--- UPDATE CA_TRUC (NgayTruc, GioBatDau, GioKetThuc) do trg_CaTruc_KhongTrung kiểm.
+-- trg_DangKyCa_KhongTrung: RB13 khi đăng ký ca, câu 1.1 → 53301
 USE CGV_Nhom4;
 GO
 SET ANSI_NULLS ON;
@@ -32,7 +21,7 @@ BEGIN
                    @ca2 = b.MaCaTruc, @bd2 = b.GioBatDau, @kt2 = b.GioKetThuc
     FROM inserted AS i
     JOIN dbo.CA_TRUC    AS a ON a.MaCaTruc = i.MaCaTruc
-    JOIN dbo.DANG_KY_CA AS k ON k.MaNhanVien = i.MaNhanVien AND k.MaCaTruc <> i.MaCaTruc   -- ca khác của cùng người
+    JOIN dbo.DANG_KY_CA AS k ON k.MaNhanVien = i.MaNhanVien AND k.MaCaTruc <> i.MaCaTruc
     JOIN dbo.CA_TRUC    AS b ON b.MaCaTruc = k.MaCaTruc
     WHERE b.NgayTruc = a.NgayTruc
       AND a.GioBatDau < b.GioKetThuc
