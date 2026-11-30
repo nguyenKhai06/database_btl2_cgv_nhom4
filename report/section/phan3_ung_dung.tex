@@ -1,7 +1,7 @@
 \begingroup
 \sloppy
 \subsection{Công nghệ sử dụng và kết nối CSDL}
-Nhóm xây dựng ứng dụng web bằng Python và Flask, giao diện dùng Jinja và Bootstrap. Ứng dụng kết nối đến CSDL \texttt{CGV\_Nhom4} trên SQL Server 2025 qua thư viện \texttt{pyodbc} và ODBC Driver 18. Cấu hình kết nối được lưu trong \texttt{app/.env}; trên máy thử nghiệm, nhóm sử dụng Windows Authentication.
+Nhóm xây dựng ứng dụng web bằng Python và Flask, giao diện dùng Jinja và Bootstrap. Ứng dụng kết nối đến CSDL \texttt{CGV\_Nhom4} trên SQL Server 2025 qua thư viện \texttt{pyodbc} và ODBC Driver 18. Cấu hình kết nối được lưu trong \texttt{app/.env}; trên máy thử nghiệm, nhóm sử dụng Windows Authentication. Mã nguồn ứng dụng nằm trong thư mục \texttt{app/} của repo GitHub của nhóm (Mục \ref{sec:manguon}).
 
 Ứng dụng gồm ba màn hình theo yêu cầu: thêm, sửa và xóa suất chiếu; tra cứu lịch chiếu; thống kê doanh thu và gợi ý ghế. Các thao tác thêm, sửa, xóa gọi thủ tục câu 2.1; tra cứu và thống kê gọi thủ tục câu 2.3; gợi ý ghế gọi hàm câu 2.4. Dữ liệu hiển thị được lấy từ CSDL.
 

@@ -399,6 +399,7 @@ Hai thủ tục chỉ chứa câu truy vấn; các tham số chỉ xuất hiện
 \textbf{Mục đích.} Liệt kê các suất chiếu trong một khoảng ngày, có thể lọc thêm theo phim, chi nhánh, định dạng; dùng cho danh sách suất chiếu ở màn hình 3.2, từ đó người dùng chọn suất để sửa hoặc xóa.
 
 \begin{center}
+\begin{minipage}{\linewidth}
 \renewcommand{\arraystretch}{1.25}
 {\small
 \begin{tabularx}{\textwidth}{|L{2.8cm}|L{2.6cm}|Y|}
@@ -416,6 +417,7 @@ Hai thủ tục chỉ chứa câu truy vấn; các tham số chỉ xuất hiện
 \end{tabularx}
 }
 \captionof{table}{Tham số của sp\_TraCuuSuatChieu}
+\end{minipage}
 \end{center}
 
 \textbf{Câu truy vấn.} Kết bốn bảng SUAT\_CHIEU, BO\_PHIM (tên phim), CHI\_NHANH (tên rạp), PHONG\_CHIEU (loại phòng) với view \texttt{v\_SuatChieuThoiGian} để lấy giờ kết thúc, đúng quy ước thời điểm bắt đầu và kết thúc suất chỉ lấy từ view này (Mục \ref{sec:helpers}). Mỗi điều kiện lọc tùy chọn có dạng \texttt{(@MaPhim IS NULL OR sc.MaPhim = @MaPhim)}: tham số rỗng thì vế trái đúng và điều kiện không lọc gì. Kết quả sắp theo ngày chiếu, giờ chiếu, rồi tên rạp và phòng.
@@ -518,6 +520,7 @@ EXEC dbo.sp_ThongKeDoanhThuPhim @TuNgay = '2026-01-01', @DenNgay = '2026-11-20',
 \end{lstlisting}
 
 \begin{center}
+\begin{minipage}{\linewidth}
 \renewcommand{\arraystretch}{1.2}
 {\small
 \begin{tabularx}{\textwidth}{|l|Y|r|r|r|c|}
@@ -541,6 +544,7 @@ PH006 & Đào, Phở và Piano & 1 & 2 & 150.000 & -- \\
 \end{tabularx}
 }
 \captionof{table}{sp\_ThongKeDoanhThuPhim từ 01/01/2026 tới 20/11/2026}
+\end{minipage}
 \end{center}
 
 Bảng cũng cho thấy vì sao thứ tự theo doanh thu khác thứ tự theo số vé: Oppenheimer bán nhiều vé nhất (13 vé) nhưng xếp thứ ba, vì vé IMAX và 3D của Avatar và Dune có giá cao hơn vé 2D. Lọc thêm \texttt{@MaChiNhanh = 'CN03'} (chi nhánh có phòng IMAX) chỉ còn PH003 (6 vé, 960.000 đồng) và PH005 (6 vé, 935.000 đồng).
