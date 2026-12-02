@@ -123,7 +123,7 @@ def showtime_options():
         }
     return {
         "films": query("SELECT MaPhim, TenPhim, ThoiLuong FROM dbo.BO_PHIM ORDER BY TenPhim"),
-        "branches": query("SELECT MaChiNhanh, TenRap FROM dbo.CHI_NHANH ORDER BY TenRap"),
+        "branches": query("SELECT MaChiNhanh, TenRap FROM dbo.CHI_NHANH ORDER BY MaChiNhanh"),
         "rooms": query("SELECT MaChiNhanh, MaPhong, LoaiPhong FROM dbo.PHONG_CHIEU ORDER BY MaPhong"),
     }
 

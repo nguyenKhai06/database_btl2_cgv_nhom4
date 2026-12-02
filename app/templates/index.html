@@ -101,7 +101,7 @@
         </option>
         {% for branch in options.branches %}
         <option value="{{ branch.MaChiNhanh }}" {% if branch.MaChiNhanh==filters.chi_nhanh %}selected{% endif %}>
-          {{ branch.TenRap }}
+          {{ branch.MaChiNhanh }} · {{ branch.TenRap }}
         </option>
         {% endfor %}
       </select>

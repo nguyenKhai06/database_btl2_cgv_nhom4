@@ -70,7 +70,7 @@
               <option value="">Tất cả chi nhánh</option>
               {% for branch in branches %}
                 <option value="{{ branch.MaChiNhanh }}" {% if branch.MaChiNhanh == rev_filters.chi_nhanh %}selected{% endif %}>
-                  {{ branch.TenRap }}
+                  {{ branch.MaChiNhanh }} · {{ branch.TenRap }}
                 </option>
               {% endfor %}
             </select>
@@ -185,11 +185,15 @@
               {% if not showtime_list %}
                 <option value="">Chưa có suất chiếu</option>
               {% endif %}
-              {% for sc in showtime_list %}
-                {% set short_rap = sc.TenRap|replace('CGV ', '') %}
-                <option value="{{ sc.MaSuatChieu }}" {% if sc.MaSuatChieu == selected_suat %}selected{% endif %}>
-                  {{ sc.TenPhim }}, {{ sc.KhungGioChieu.strftime('%H:%M') }}, {{ sc.NgayChieu.strftime('%d/%m') }}, {{ short_rap }} {{ sc.MaPhong }}
-                </option>
+              {% for ngay, nhom in showtime_list|groupby('NgayChieu') %}
+                <optgroup label="Ngày {{ ngay.strftime('%d/%m/%Y') }}">
+                {% for sc in nhom %}
+                  {% set short_rap = sc.TenRap|replace('CGV ', '') %}
+                  <option value="{{ sc.MaSuatChieu }}" {% if sc.MaSuatChieu == selected_suat %}selected{% endif %}>
+                    {{ sc.MaSuatChieu }}  |  {{ sc.KhungGioChieu.strftime('%H:%M') }}  |  {{ sc.TenPhim }}  |  {{ short_rap }} {{ sc.MaPhong }}
+                  </option>
+                {% endfor %}
+                </optgroup>
               {% endfor %}
             </select>
             {% if suat_error %}
